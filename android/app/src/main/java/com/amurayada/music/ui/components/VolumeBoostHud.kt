@@ -19,9 +19,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.amurayada.music.R
 import com.amurayada.music.ui.theme.LocalAuraPalette
 import kotlin.math.roundToInt
 
@@ -88,7 +90,7 @@ fun VolumeBoostHud(
                                 modifier = Modifier.size(22.dp)
                             )
                             Text(
-                                text = if (percent > 100) "SUPER VOLUMEN" else "VOLUMEN",
+                                text = if (percent > 100) stringResource(R.string.super_volume_title) else stringResource(R.string.volume_title),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = if (percent > 100) activeColor else palette.textPrimary,
@@ -113,7 +115,7 @@ fun VolumeBoostHud(
                                 )
                             }
                             Text(
-                                text = "Cerrar",
+                                text = stringResource(R.string.close_label),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.textSecondary,
                                 modifier = Modifier.clickable { onDismiss() }

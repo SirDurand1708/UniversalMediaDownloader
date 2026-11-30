@@ -22,13 +22,19 @@ android {
         applicationId = "com.omnivault.media"
         minSdk = 24
         targetSdk = 36
-        versionCode = 314
-        versionName = "2.5.64"
+        versionCode = 315
+        versionName = "2.5.65"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        
-        ndk {
-            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+        buildConfigField("String", "YT_INNERTUBE_KEY", "\"AIzaSyAO_FJ2SlqAE4An4Ek78YsFubnuhRlzQ\"")
+    }
+
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            isUniversalApk = true
         }
     }
 

@@ -246,7 +246,7 @@ internal fun PlaylistsContent(
             }
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(smartPlaylists, key = { it.id }) { smart ->
+                    items(smartPlaylists, key = { it.id }, contentType = { "smart_playlist" }) { smart ->
                         val iconVec = when (smart.id) {
                             -1L -> Icons.Rounded.NewReleases
                             -2L -> Icons.Rounded.TrendingUp
@@ -332,7 +332,7 @@ internal fun PlaylistsContent(
             }
         }
 
-        items(visiblePlaylists, key = { it.id }) { playlist ->
+        items(visiblePlaylists, key = { it.id }, contentType = { "user_playlist" }) { playlist ->
             var itemMenuExpanded by remember { mutableStateOf(false) }
             val validCount = remember(playlist.songIds, validSongIds) {
                 if (playlist.songIds.isNotEmpty()) playlist.songIds.count { it in validSongIds } else playlist.songCount

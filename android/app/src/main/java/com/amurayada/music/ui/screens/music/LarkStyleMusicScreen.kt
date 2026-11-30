@@ -332,7 +332,7 @@ fun LarkStyleMusicScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(searchHistory) { recent ->
+                    items(searchHistory, key = { it }, contentType = { "search_history" }) { recent ->
                         AssistChip(
                             onClick = { searchQuery = recent },
                             label = { Text(recent, fontSize = 12.sp, maxLines = 1) },
@@ -353,7 +353,7 @@ fun LarkStyleMusicScreen(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            items(LarkCategory.entries) { category ->
+            items(LarkCategory.entries, key = { it.name }, contentType = { "category_chip" }) { category ->
                 val selected = selectedCategory == category
                 Surface(
                     onClick = { selectedCategory = category },

@@ -3,7 +3,7 @@
 ; Abre este archivo en Inno Setup Compiler y presiona 'Compile' (F9).
 
 #ifndef MyAppVersion
-#define MyAppVersion "2.5.64"
+#define MyAppVersion "2.5.65"
 #endif
 
 #ifndef OutputBaseFilename

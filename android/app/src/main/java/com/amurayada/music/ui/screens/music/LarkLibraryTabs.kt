@@ -128,7 +128,7 @@ internal fun FoldersContent(
         item(key = "folders_summary") {
             LibrarySectionSummary("${visibleFolders.size} carpetas locales • ${formatSongCount(totalSongs)}")
         }
-        items(visibleFolders, key = { it.key }) { (folderName, songs) ->
+        items(visibleFolders, key = { it.key }, contentType = { "folder_item" }) { (folderName, songs) ->
             val isOmniVault = folderName.equals("OmniVault", ignoreCase = true)
             Surface(
                 onClick = { onFolderClick(folderName, songs) },
@@ -257,7 +257,7 @@ internal fun AlbumsContent(
         item(key = "albums_summary") {
             LibrarySectionSummary("${visibleAlbums.size} álbumes")
         }
-        items(visibleAlbums, key = { it.id }) { album ->
+        items(visibleAlbums, key = { it.id }, contentType = { "album_item" }) { album ->
             Surface(
                 onClick = { onAlbumClick(album) },
                 color = MusicTitaniumCard,
@@ -365,7 +365,7 @@ internal fun ArtistsContent(
         item(key = "artists_summary") {
             LibrarySectionSummary("${visibleArtists.size} artistas")
         }
-        items(visibleArtists, key = { it.id }) { artist ->
+        items(visibleArtists, key = { it.id }, contentType = { "artist_item" }) { artist ->
             Surface(
                 onClick = { onArtistClick(artist) },
                 color = MusicTitaniumCard,

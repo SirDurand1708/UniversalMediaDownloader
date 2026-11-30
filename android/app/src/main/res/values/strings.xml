@@ -1,4 +1,16 @@
 <resources>
     <string name="app_name">Aura Player</string>
-    <string name="notification_channel_name">Aura Player Reproducción</string>
+    <string name="notification_channel_name">Reproducción de Música</string>
+    <string name="nav_downloads">Descargas</string>
+    <string name="nav_music">Música</string>
+    <string name="nav_videos">Videos</string>
+    <string name="nav_settings">Ajustes</string>
+    <string name="tab_songs">Canciones</string>
+    <string name="tab_playlists">Playlists</string>
+    <string name="tab_folders">Carpetas</string>
+    <string name="tab_albums">Álbumes</string>
+    <string name="tab_artists">Artistas</string>
+    <string name="volume_title">VOLUMEN</string>
+    <string name="super_volume_title">SUPER VOLUMEN</string>
+    <string name="close_label">Cerrar</string>
 </resources>

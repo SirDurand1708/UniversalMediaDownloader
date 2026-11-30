@@ -703,7 +703,7 @@ class UniversalDownloadEngine private constructor(context: Context) {
                     currentState = currentState.copy(speedText = "Actualizando motor yt-dlp…")
                     publishState(currentState)
                     val updated = com.amurayada.music.MusicApplication.getInstance()?.updateYoutubeDLIfNeeded(force = true)
-                    if (updated == com.yausername.youtubedl_android.YoutubeDL.UpdateStatus.DONE) {
+                    if (updated != null) {
                         try {
                             runDownloadAttempt(false, "android_vr,ios,mweb,default")
                             retrySucceeded = true

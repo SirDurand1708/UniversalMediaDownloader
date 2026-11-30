@@ -113,6 +113,9 @@ jobs:
           distribution: 'temurin'
           java-version: 17
 
+      - name: ⚡ Configurar caché de Gradle
+        uses: gradle/actions/setup-gradle@v4
+
       - name: 🐘 Compilar APK de OmniVault con Gradle (Release firmado con Keystore oficial)
         run: |
           cd android
@@ -124,17 +127,27 @@ jobs:
             TAG_VAL="${{ inputs.tag_name }}"
           fi
           if [ -z "$TAG_VAL" ]; then
-            TAG_VAL="v2.5.0"
+            TAG_VAL="v$(python3 -c 'import json; print(json.load(open("../version.json"))["version"])')"
           fi
-          cp app/build/outputs/apk/release/*.apk ../dist/Releases/OmniVault-${TAG_VAL}-Android.apk
+          UNIVERSAL_APK=$(ls app/build/outputs/apk/release/*universal*.apk 2>/dev/null | head -n 1)
+          if [ -z "$UNIVERSAL_APK" ]; then
+            UNIVERSAL_APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          fi
+          cp "$UNIVERSAL_APK" ../dist/Releases/OmniVault-${TAG_VAL}-Android.apk
           cp ../dist/Releases/OmniVault-${TAG_VAL}-Android.apk ../dist/Releases/AuraPlayer-${TAG_VAL}-Android.apk
+          for abi in arm64-v8a armeabi-v7a; do
+            ABI_APK=$(ls app/build/outputs/apk/release/*${abi}*.apk 2>/dev/null | head -n 1)
+            if [ -n "$ABI_APK" ]; then
+              cp "$ABI_APK" ../dist/Releases/OmniVault-${TAG_VAL}-Android-${abi}.apk
+            fi
+          done
           ls -la ../dist/Releases
 
       - name: 📤 Subir artefacto de Android
         uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: dist/Releases/*-Android.apk
+          path: dist/Releases/*-Android*.apk
 
   # =========================================================================
   # 3. Publicación Oficial en GitHub Releases
@@ -187,7 +200,7 @@ jobs:
           files: |
             dist/Releases/OmniVault-*-Windows-x64-Setup.exe
             dist/Releases/OmniVault-*-Windows-x64-Portable.zip
-            dist/Releases/*-Android.apk
+            dist/Releases/*-Android*.apk
             dist/Releases/SHA256SUMS.txt
           body: |
             ## ✦ OmniVault ${{ steps.resolve_tag.outputs.tag }} — Obsidian & Titanium Release

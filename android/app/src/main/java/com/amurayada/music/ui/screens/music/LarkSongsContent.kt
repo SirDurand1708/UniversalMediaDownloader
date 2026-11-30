@@ -418,7 +418,7 @@ internal fun SongsListContent(
                     }
                 }
 
-                items(songs, key = { it.id }) { song ->
+                items(songs, key = { it.id }, contentType = { "song_item" }) { song ->
                     val isCurrent = currentSong?.id == song.id
                     val isSelected = selectedIds.contains(song.id)
                     LarkSongRow(

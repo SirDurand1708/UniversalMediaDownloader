@@ -323,8 +323,11 @@ fun OnlinePlaylistsScreen(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             modifier = modifier.fillMaxSize()
         ) {
-            items(playlists.size) { index ->
-                val playlist = playlists[index]
+            items(
+                items = playlists,
+                key = { it.id },
+                contentType = { "playlist_card" }
+            ) { playlist ->
                 // Using existing card or create a simple one
                 // Let's use a simple detailed card here
                 Card(

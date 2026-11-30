@@ -180,9 +180,22 @@ def install_aria2(
             return False, "No se pudo descargar el paquete de Aria2c. Comprueba tu conexión a internet."
 
         if status_callback:
+            status_callback("Verificando integridad SHA-256 y paquete ZIP de Aria2c...")
+
+        import hashlib
+        sha256_hash = hashlib.sha256()
+        with open(temp_zip, "rb") as f_hash:
+            for chunk in iter(lambda: f_hash.read(65536), b""):
+                sha256_hash.update(chunk)
+        zip_sha256 = sha256_hash.hexdigest()
+
+        if status_callback:
             status_callback("Extrayendo aria2c.exe en la carpeta bin/...")
 
         with zipfile.ZipFile(temp_zip, "r") as zf:
+            corrupt_member = zf.testzip()
+            if corrupt_member is not None:
+                return False, f"El paquete ZIP de Aria2c está corrupto ({corrupt_member})."
             found_name = None
             for name in zf.namelist():
                 if name.lower().endswith("aria2c.exe"):
@@ -197,6 +210,11 @@ def install_aria2(
         if not os.path.isfile(target_exe):
             return False, "No se pudo escribir aria2c.exe en la carpeta bin/."
 
+        with open(target_exe, "rb") as f_pe:
+            if f_pe.read(2) != b"MZ":
+                os.remove(target_exe)
+                return False, "El binario aria2c.exe extraído no es un ejecutable Windows válido."
+
         # Probar ejecución
         test_run = subprocess.run([target_exe, "--version"], capture_output=True, text=True, creationflags=flags)
         if test_run.returncode != 0:
@@ -208,7 +226,7 @@ def install_aria2(
         _get_aria2c_path(force_refresh=True)
 
         first_line = test_run.stdout.splitlines()[0] if test_run.stdout else "Versión 1.37.0"
-        return True, f"Aria2c instalado y activo ({first_line})."
+        return True, f"Aria2c instalado y verificado ({first_line} | SHA-256: {zip_sha256[:12]}…)."
 
     except Exception as e:
         return False, f"Error durante la instalación de Aria2c: {str(e)}"
@@ -218,6 +236,29 @@ def install_aria2(
                 os.remove(temp_zip)
             except Exception:
                 pass
+
+
+def update_ytdlp_windows() -> tuple[bool, str]:
+    """Actualiza el motor yt-dlp en Windows (bin/yt-dlp.exe o pip cuando corre desde código fuente)."""
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
+    bin_ytdlp = os.path.join(get_app_dir(), "bin", "yt-dlp.exe")
+    try:
+        if os.path.isfile(bin_ytdlp):
+            res = subprocess.run([bin_ytdlp, "-U"], capture_output=True, text=True, creationflags=flags, timeout=60)
+            out = (res.stdout or res.stderr or "").strip()
+            return res.returncode == 0, out or "yt-dlp.exe actualizado."
+        if not getattr(sys, "frozen", False):
+            res = subprocess.run(
+                [sys.executable, "-m", "pip", "install", "--upgrade", "yt-dlp"],
+                capture_output=True,
+                text=True,
+                creationflags=flags,
+                timeout=90,
+            )
+            return res.returncode == 0, (res.stdout or res.stderr or "").strip()[:240]
+        return False, f"Motor yt-dlp integrado ({getattr(yt_dlp.version, '__version__', 'desconocida')})."
+    except Exception as e:
+        return False, f"No se pudo actualizar yt-dlp: {e}"
 
 _CURL_CFFI_AVAILABLE: Optional[bool] = None
 

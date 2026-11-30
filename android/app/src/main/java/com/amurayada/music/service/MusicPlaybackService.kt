@@ -12,9 +12,15 @@ import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
+import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.updateAppWidgetState
 import com.amurayada.music.R
@@ -33,17 +39,20 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 @UnstableApi
-class MusicPlaybackService : MediaSessionService() {
+class MusicPlaybackService : MediaLibraryService() {
 
     companion object {
         var instance: MusicPlaybackService? = null
             private set
+        private const val MEDIA_ROOT_ID = "omnivault_root"
+        private const val MEDIA_SONGS_ID = "omnivault_songs"
     }
 
     fun getPlayer(): ExoPlayer? = if (::player.isInitialized) player else null
     
-    // Sesión principal de Media3 que expone los controles a sistema y otras apps
-    private var mediaSession: MediaSession? = null
+    // Sesión principal de Media3 que expone biblioteca y controles a Android Auto, sistema y otras apps
+    private var mediaSession: MediaLibrarySession? = null
+    private var crossfadeJob: Job? = null
     private lateinit var player: ExoPlayer
     
     // Monitor de desconexión de auriculares para pausar automáticamente
@@ -227,6 +236,7 @@ class MusicPlaybackService : MediaSessionService() {
                     android.util.Log.w("MusicPlaybackService", "startService renovacion no permitida por SO en background: ${e.message}")
                 }
                 updateWidget()
+                startSmoothCrossfadeRamp()
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -385,8 +395,86 @@ class MusicPlaybackService : MediaSessionService() {
             }
         }
         
-        // Create MediaSession with the Forwarding Player
-        mediaSession = MediaSession.Builder(this, forwardingPlayer).build()
+        val libraryCallback = object : MediaLibrarySession.Callback {
+            override fun onGetLibraryRoot(
+                session: MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                params: LibraryParams?
+            ): ListenableFuture<LibraryResult<MediaItem>> {
+                val rootItem = MediaItem.Builder()
+                    .setMediaId(MEDIA_ROOT_ID)
+                    .setMediaMetadata(
+                        MediaMetadata.Builder()
+                            .setTitle("Aura Player")
+                            .setIsBrowsable(true)
+                            .setIsPlayable(false)
+                            .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+                            .build()
+                    )
+                    .build()
+                return Futures.immediateFuture(LibraryResult.ofItem(rootItem, params))
+            }
+
+            override fun onGetChildren(
+                session: MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                parentId: String,
+                page: Int,
+                pageSize: Int,
+                params: LibraryParams?
+            ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+                if (parentId == MEDIA_ROOT_ID) {
+                    val songsFolder = MediaItem.Builder()
+                        .setMediaId(MEDIA_SONGS_ID)
+                        .setMediaMetadata(
+                            MediaMetadata.Builder()
+                                .setTitle("Canciones")
+                                .setIsBrowsable(true)
+                                .setIsPlayable(false)
+                                .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS)
+                                .build()
+                        )
+                        .build()
+                    return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.of(songsFolder), params))
+                }
+                if (parentId == MEDIA_SONGS_ID) {
+                    val future = SettableFuture.create<LibraryResult<ImmutableList<MediaItem>>>()
+                    serviceScope.launch(Dispatchers.IO) {
+                        try {
+                            val songs = com.amurayada.music.data.repository.MediaRepository(this@MusicPlaybackService)
+                                .getAllSongs()
+                                .drop(page * pageSize)
+                                .take(pageSize.coerceAtLeast(1))
+                                .map { song ->
+                                    MediaItem.Builder()
+                                        .setMediaId(song.path)
+                                        .setUri(song.path)
+                                        .setMediaMetadata(
+                                            MediaMetadata.Builder()
+                                                .setTitle(song.title)
+                                                .setArtist(song.artist)
+                                                .setAlbumTitle(song.album)
+                                                .setArtworkUri(song.albumArtUri)
+                                                .setIsBrowsable(false)
+                                                .setIsPlayable(true)
+                                                .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+                                                .build()
+                                        )
+                                        .build()
+                                }
+                            future.set(LibraryResult.ofItemList(ImmutableList.copyOf(songs), params))
+                        } catch (_: Exception) {
+                            future.set(LibraryResult.ofItemList(ImmutableList.of(), params))
+                        }
+                    }
+                    return future
+                }
+                return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.of(), params))
+            }
+        }
+
+        // Create MediaLibrarySession with the Forwarding Player (Android Auto + System)
+        mediaSession = MediaLibrarySession.Builder(this, forwardingPlayer, libraryCallback).build()
         
         // Provider de Notificaciones Media3 con configuración para persistencia (Ongoing)
         val notificationProvider = object : androidx.media3.session.DefaultMediaNotificationProvider(this) {
@@ -762,8 +850,32 @@ class MusicPlaybackService : MediaSessionService() {
         }
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? {
         return mediaSession
+    }
+
+    private fun startSmoothCrossfadeRamp() {
+        val prefs = getSharedPreferences("music_settings", Context.MODE_PRIVATE)
+        val crossfadeMs = prefs.getInt("crossfade_duration_ms", 1200).coerceIn(0, 5000)
+        if (crossfadeMs <= 0 || !::player.isInitialized) return
+        val boost = com.amurayada.music.utils.AudioEffectsManager.volumeBoost.value
+        val targetVol = if (boost <= 100) (boost / 100f).coerceIn(0f, 1f) else 1.0f
+        if (targetVol <= 0.05f) return
+
+        crossfadeJob?.cancel()
+        crossfadeJob = serviceScope.launch {
+            val steps = 12
+            val stepDelay = (crossfadeMs / steps).toLong().coerceAtLeast(25L)
+            for (i in 1..steps) {
+                if (!::player.isInitialized || !player.isPlaying) break
+                val fraction = 0.20f + (0.80f * (i / steps.toFloat()))
+                player.volume = (targetVol * fraction).coerceIn(0f, 1f)
+                delay(stepDelay)
+            }
+            if (::player.isInitialized) {
+                player.volume = targetVol
+            }
+        }
     }
 
     private fun requestAudioFocus() {
@@ -898,6 +1010,7 @@ class MusicPlaybackService : MediaSessionService() {
                     android.util.Log.w("MusicPlaybackService", "startService renovacion no permitida por SO en background: ${e.message}")
                 }
                 updateWidget()
+                startSmoothCrossfadeRamp()
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {

@@ -57,7 +57,8 @@ object MediaExtractor {
         .followRedirects(true)
         .build()
 
-    private const val YT_API_KEY = "AIzaSyAO_FJ2SlqAE4An4Ek78YsFubnuhRlzQ"
+    private val YT_API_KEY: String
+        get() = com.amurayada.music.BuildConfig.YT_INNERTUBE_KEY
     private const val YT_USER_AGENT = "com.google.android.youtube/20.10.38 (Linux; U; Android 14)"
     private const val YT_VISIONOS_USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"
     private const val BROWSER_USER_AGENT = "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"

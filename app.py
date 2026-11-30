@@ -2700,7 +2700,7 @@ class OmniVaultApp(ctk.CTk):
 
         self.theme_seg = ctk.CTkSegmentedButton(
             theme_row,
-            values=["🟣 Violet", "🔵 Blue", "🟢 Emerald", "🟠 Orange", "🌸 Rose"],
+            values=["⚡ Cyberpunk", "🟣 Violet", "🔵 Blue", "🟢 Emerald", "🟠 Orange", "🌸 Rose"],
             command=self._on_theme_changed,
             height=32
         )
@@ -2906,6 +2906,17 @@ class OmniVaultApp(ctk.CTk):
             text_color=theme.BTN_SECONDARY_TEXT,
             font=ctk.CTkFont(size=11, weight="bold"),
             command=self._copy_desktop_diagnostics
+        ).pack(side="left", padx=(0, 6))
+
+        ctk.CTkButton(
+            mode_row,
+            text="🩺 Ver Errores",
+            height=30,
+            fg_color=theme.BTN_SECONDARY_BG,
+            hover_color=theme.BTN_SECONDARY_HOVER,
+            text_color=theme.BTN_SECONDARY_TEXT,
+            font=ctk.CTkFont(size=11, weight="bold"),
+            command=self._show_crash_log_modal
         ).pack(side="left")
 
         tools_row = ctk.CTkFrame(box4, fg_color="transparent")
@@ -3275,18 +3286,45 @@ class OmniVaultApp(ctk.CTk):
             messagebox.showerror("Error", f"Archivo de respaldo inválido:\n{e}")
 
     def _get_current_theme_label(self) -> str:
-        cur = self.config.get("accent_theme", "violet")
+        cur = self.config.get("accent_theme", themes.DEFAULT_THEME)
         mapping = {
+            "cyberpunk": "⚡ Cyberpunk",
             "violet": "🟣 Violet",
             "blue": "🔵 Blue",
             "emerald": "🟢 Emerald",
             "orange": "🟠 Orange",
             "rose": "🌸 Rose",
         }
-        return mapping.get(cur, "🟣 Violet")
+        return mapping.get(cur, "⚡ Cyberpunk")
+
+    def _apply_live_accent_theme(self, old_primary: str, new_primary: str, new_hover: str):
+        """Re-colorea en vivo los widgets principales que usan el color de acento previo."""
+        known_primaries = {t["primary"].lower() for t in themes.THEMES.values()}
+        if old_primary:
+            known_primaries.add(old_primary.lower())
+
+        def _walk(widget):
+            try:
+                if isinstance(widget, ctk.CTkSegmentedButton):
+                    widget.configure(selected_color=new_primary, selected_hover_color=new_hover)
+                elif isinstance(widget, ctk.CTkSwitch):
+                    widget.configure(progress_color=new_primary)
+                elif isinstance(widget, ctk.CTkProgressBar):
+                    widget.configure(progress_color=new_primary)
+                elif isinstance(widget, ctk.CTkButton):
+                    fg = str(widget.cget("fg_color")).lower()
+                    if fg in known_primaries:
+                        widget.configure(fg_color=new_primary, hover_color=new_hover)
+            except Exception:
+                pass
+            for child in widget.winfo_children():
+                _walk(child)
+
+        _walk(self)
 
     def _on_theme_changed(self, choice: str):
-        theme_id = "violet"
+        old_primary = getattr(self, "theme_accent", {}).get("primary", "")
+        theme_id = themes.DEFAULT_THEME
         for k in themes.get_available_themes():
             t = themes.get_theme(k)
             if t["name"].lower() in choice.lower() or t["id"].lower() in choice.lower() or t["emoji"] in choice:
@@ -3294,12 +3332,61 @@ class OmniVaultApp(ctk.CTk):
                 break
         self.config.set("accent_theme", theme_id)
         self.theme_accent = themes.get_theme(theme_id)
+        new_primary = self.theme_accent["primary"]
+        new_hover = self.theme_accent.get("hover", new_primary)
+        self._apply_live_accent_theme(old_primary, new_primary, new_hover)
         if hasattr(self, "tray") and self.tray.is_available():
-            self.tray.update_icon(self.theme_accent["primary"])
+            self.tray.update_icon(new_primary)
         messagebox.showinfo(
             "Tema de Acento Seleccionado",
-            f"Se ha activado el estilo: {self.theme_accent['name']}.\nLos acentos y botones se han actualizado con éxito."
+            f"Se ha activado el estilo: {self.theme_accent['name']}.\nLos acentos y botones se han actualizado en vivo."
         )
+
+    def _show_crash_log_modal(self):
+        """Muestra el registro local de errores (crash_log.txt) en una ventana con opciones de copiar y limpiar."""
+        log_path = os.path.join(get_data_dir(), "crash_log.txt")
+        content = ""
+        if os.path.isfile(log_path):
+            try:
+                with open(log_path, "r", encoding="utf-8", errors="replace") as f:
+                    content = f.read()
+            except Exception as e:
+                content = f"Error leyendo crash_log.txt: {e}"
+        if not content.strip():
+            content = "✅ No hay errores registrados en crash_log.txt."
+
+        win = ctk.CTkToplevel(self)
+        win.title("Registro de Errores (crash_log.txt)")
+        win.geometry("760x480")
+        win.configure(fg_color=theme.BG_MAIN)
+
+        textbox = ctk.CTkTextbox(win, fg_color=theme.BG_CARD, text_color=theme.TEXT_PRIMARY, font=ctk.CTkFont(family="Consolas", size=11))
+        textbox.pack(fill="both", expand=True, padx=16, pady=(16, 10))
+        textbox.insert("1.0", content)
+        textbox.configure(state="disabled")
+
+        btn_row = ctk.CTkFrame(win, fg_color="transparent")
+        btn_row.pack(fill="x", padx=16, pady=(0, 14))
+
+        def _copy():
+            self.clipboard_clear()
+            self.clipboard_append(content)
+            messagebox.showinfo("Copiado", "Registro copiado al portapapeles.", parent=win)
+
+        def _clear():
+            try:
+                if os.path.isfile(log_path):
+                    os.remove(log_path)
+                textbox.configure(state="normal")
+                textbox.delete("1.0", "end")
+                textbox.insert("1.0", "✅ Registro limpiado.")
+                textbox.configure(state="disabled")
+            except Exception as e:
+                messagebox.showerror("Error", str(e), parent=win)
+
+        ctk.CTkButton(btn_row, text="📋 Copiar", command=_copy, fg_color=theme.BTN_SECONDARY_BG, text_color=theme.BTN_SECONDARY_TEXT).pack(side="left", padx=(0, 8))
+        ctk.CTkButton(btn_row, text="🗑 Limpiar registro", command=_clear, fg_color=theme.STATUS_ERROR, text_color="#FFFFFF").pack(side="left")
+        ctk.CTkButton(btn_row, text="Cerrar", command=win.destroy, fg_color=self.theme_accent["primary"], text_color="#000000").pack(side="right")
 
     def _on_tray_toggle(self):
         val = self.tray_switch_var.get()

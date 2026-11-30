@@ -71,6 +71,7 @@ class MusicApplication : Application(), ImageLoaderFactory {
     companion object {
         private const val PREFS_YTDLP = "ytdlp_engine_prefs"
         private const val KEY_LAST_UPDATE_MS = "last_ytdlp_update_ms"
+        private const val KEY_YTDLP_CHANNEL = "ytdlp_channel"
         private const val SEVEN_DAYS_MS = 7L * 24 * 60 * 60 * 1000L
 
         private var instance: MusicApplication? = null
@@ -124,6 +125,18 @@ class MusicApplication : Application(), ImageLoaderFactory {
         }
     }
 
+    fun getYoutubeDLChannel(): String =
+        getSharedPreferences(PREFS_YTDLP, MODE_PRIVATE).getString(KEY_YTDLP_CHANNEL, "stable") ?: "stable"
+
+    fun setYoutubeDLChannel(channel: String) {
+        val norm = if (channel.equals("nightly", ignoreCase = true)) "nightly" else "stable"
+        getSharedPreferences(PREFS_YTDLP, MODE_PRIVATE)
+            .edit()
+            .putString(KEY_YTDLP_CHANNEL, norm)
+            .putLong(KEY_LAST_UPDATE_MS, 0L)
+            .apply()
+    }
+
     /**
      * Actualiza el motor yt-dlp de forma automática o manual (desde Ajustes con force = true)
      * cuando la versión instalada es antigua (2025.x) o han transcurrido más de 7 días.
@@ -147,17 +160,22 @@ class MusicApplication : Application(), ImageLoaderFactory {
                 return@withContext null
             }
 
+            val preferredChannel = if (getYoutubeDLChannel() == "nightly") {
+                com.yausername.youtubedl_android.YoutubeDL.UpdateChannel.NIGHTLY
+            } else {
+                com.yausername.youtubedl_android.YoutubeDL.UpdateChannel.STABLE
+            }
+            val fallbackChannel = if (preferredChannel == com.yausername.youtubedl_android.YoutubeDL.UpdateChannel.STABLE) {
+                com.yausername.youtubedl_android.YoutubeDL.UpdateChannel.NIGHTLY
+            } else {
+                com.yausername.youtubedl_android.YoutubeDL.UpdateChannel.STABLE
+            }
+
             val status = try {
-                ytdl.updateYoutubeDL(
-                    this@MusicApplication,
-                    com.yausername.youtubedl_android.YoutubeDL.UpdateChannel.NIGHTLY
-                )
-            } catch (nightlyErr: Exception) {
-                android.util.Log.w("MusicApp", "yt-dlp NIGHTLY update failed, trying STABLE: ${nightlyErr.message}")
-                ytdl.updateYoutubeDL(
-                    this@MusicApplication,
-                    com.yausername.youtubedl_android.YoutubeDL.UpdateChannel.STABLE
-                )
+                ytdl.updateYoutubeDL(this@MusicApplication, preferredChannel)
+            } catch (primaryErr: Exception) {
+                android.util.Log.w("MusicApp", "yt-dlp $preferredChannel failed, trying $fallbackChannel: ${primaryErr.message}")
+                ytdl.updateYoutubeDL(this@MusicApplication, fallbackChannel)
             }
             prefs.edit().putLong(KEY_LAST_UPDATE_MS, now).apply()
             android.util.Log.i("MusicApp", "yt-dlp update status: $status (prev=$installedVer)")
