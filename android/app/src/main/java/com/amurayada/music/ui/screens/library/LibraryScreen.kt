@@ -323,7 +323,7 @@ fun OnlinePlaylistsScreen(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             modifier = modifier.fillMaxSize()
         ) {
-            items(
+            androidx.compose.foundation.lazy.grid.items(
                 items = playlists,
                 key = { it.id },
                 contentType = { "playlist_card" }
