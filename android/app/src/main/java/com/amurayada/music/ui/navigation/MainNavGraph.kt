@@ -274,28 +274,8 @@ internal fun MainNavGraph(
                         }
                     }
                     val songMap = remember(cleanAudioSongs) { cleanAudioSongs.associateBy { it.id } }
-                    val playlist = remember(playlistId, playlists, cleanAudioSongs, playbackViewModel.mostPlayed, playbackViewModel.favorites) {
-                        when (playlistId) {
-                            -1L -> com.amurayada.music.data.model.Playlist(
-                                id = -1L,
-                                name = "Añadidas recientemente",
-                                songIds = cleanAudioSongs.sortedByDescending { it.dateAdded }.take(50).map { it.id },
-                                dateCreated = 0L
-                            )
-                            -2L -> com.amurayada.music.data.model.Playlist(
-                                id = -2L,
-                                name = "Más reproducidas",
-                                songIds = playbackViewModel.mostPlayed.mapNotNull { songMap[it.id]?.id }.take(50),
-                                dateCreated = 0L
-                            )
-                            -3L -> com.amurayada.music.data.model.Playlist(
-                                id = -3L,
-                                name = "Favoritas",
-                                songIds = playbackViewModel.favorites.mapNotNull { songMap[it.id]?.id },
-                                dateCreated = 0L
-                            )
-                            else -> playlists.find { it.id == playlistId }
-                        }
+                    val playlist = remember(playlistId, playlists) {
+                        playlists.find { it.id == playlistId }
                     }
                     val playlistSongs = remember(playlist, songMap) {
                         playlist?.songIds?.mapNotNull { songMap[it] } ?: emptyList()
@@ -695,7 +675,7 @@ internal fun MainNavGraph(
                                 path = videoPath,
                                 dateAdded = System.currentTimeMillis()
                             )
-                            playbackViewModel.playSong(bgSong, listOf(bgSong), startPositionMs = posMs)
+                            playbackViewModel.playSong(bgSong, listOf(bgSong), startPositionMs = posMs, openPlayer = false)
                             android.widget.Toast.makeText(
                                 context,
                                 "Reproduciendo audio en segundo plano",

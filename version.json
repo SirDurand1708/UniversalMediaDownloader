@@ -1,19 +1,19 @@
 {
-  "version": "2.5.65",
-  "version_code": 315,
-  "release_date": "2026-11-29",
-  "title": "OmniVault v2.5.65 — Windows PC & Android",
-  "changelog": "🚀 v2.5.65: Optimización de carátulas (Semaphore + downsampling), APKs ligeros por ABI, Android Auto (MediaLibraryService) + Crossfade, LazyColumn contentType, verificación SHA-256/tema en vivo/visor de errores en Windows, base i18n EN/ES y caché Gradle CI",
+  "version": "2.5.66",
+  "version_code": 316,
+  "release_date": "2026-12-16",
+  "title": "OmniVault v2.5.66 — UI de Búsqueda/Volumen & Reproducción Directa",
+  "changelog": "✨ v2.5.66: Barra de búsqueda en cápsula compacta, HUD de Super Volumen rediseñado, apertura automática del reproductor al pulsar cualquier canción sin reiniciar la pista actual y eliminación de Playlists Inteligentes automáticas",
   "android": {
-    "version": "2.5.65",
-    "version_code": 315,
-    "apk_url": "https://github.com/SirDurand1708/UniversalMediaDownloader/releases/download/v2.5.65/OmniVault-v2.5.65-Android.apk",
+    "version": "2.5.66",
+    "version_code": 316,
+    "apk_url": "https://github.com/SirDurand1708/UniversalMediaDownloader/releases/download/v2.5.66/OmniVault-v2.5.66-Android.apk",
     "min_version_code": 201
   },
   "windows": {
-    "version": "2.5.65",
-    "version_code": 315,
-    "setup_url": "https://github.com/SirDurand1708/UniversalMediaDownloader/releases/download/v2.5.65/OmniVault-v2.5.65-Windows-x64-Setup.exe",
-    "portable_url": "https://github.com/SirDurand1708/UniversalMediaDownloader/releases/download/v2.5.65/OmniVault-v2.5.65-Windows-x64-Portable.zip"
+    "version": "2.5.66",
+    "version_code": 316,
+    "setup_url": "https://github.com/SirDurand1708/UniversalMediaDownloader/releases/download/v2.5.66/OmniVault-v2.5.66-Windows-x64-Setup.exe",
+    "portable_url": "https://github.com/SirDurand1708/UniversalMediaDownloader/releases/download/v2.5.66/OmniVault-v2.5.66-Windows-x64-Portable.zip"
   }
 }

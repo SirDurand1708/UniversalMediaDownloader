@@ -1,24 +1,41 @@
 package com.amurayada.music.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
 import androidx.compose.material.icons.automirrored.rounded.VolumeMute
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material3.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -49,31 +66,42 @@ fun VolumeBoostHud(
         else -> Icons.Rounded.GraphicEq
     }
 
+    val clampedPercent = percent.coerceIn(0, 300)
+    val animatedFraction by animateFloatAsState(
+        targetValue = clampedPercent / 300f,
+        animationSpec = tween(durationMillis = 90),
+        label = "volumeHudFraction"
+    )
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.TopCenter
     ) {
         AnimatedVisibility(
             visible = visible,
-            enter = fadeIn() + slideInVertically { -it / 2 },
-            exit = fadeOut() + slideOutVertically { -it / 2 }
+            enter = fadeIn(tween(150)) + slideInVertically(tween(180)) { -it / 2 },
+            exit = fadeOut(tween(140)) + slideOutVertically(tween(160)) { -it / 2 }
         ) {
             Surface(
-                color = palette.cardBg.copy(alpha = 0.96f),
-                shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(1.2.dp, if (percent > 100) activeColor.copy(alpha = 0.7f) else palette.border),
-                shadowElevation = 10.dp,
+                color = palette.cardBg.copy(alpha = 0.94f),
+                shape = RoundedCornerShape(22.dp),
+                border = BorderStroke(
+                    1.dp,
+                    if (percent > 100) activeColor.copy(alpha = 0.55f) else palette.border
+                ),
+                shadowElevation = 12.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 420.dp)
+                    .widthIn(max = 380.dp)
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    // Cabecera compacta: icono + título + pill de porcentaje + cerrar
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -81,20 +109,32 @@ fun VolumeBoostHud(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = "Volumen",
-                                tint = activeColor,
-                                modifier = Modifier.size(22.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .background(activeColor.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = "Volumen",
+                                    tint = activeColor,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                             Text(
-                                text = if (percent > 100) stringResource(R.string.super_volume_title) else stringResource(R.string.volume_title),
+                                text = if (percent > 100) {
+                                    stringResource(R.string.super_volume_title)
+                                } else {
+                                    stringResource(R.string.volume_title)
+                                },
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = if (percent > 100) activeColor else palette.textPrimary,
-                                letterSpacing = 0.8.sp
+                                letterSpacing = 0.6.sp
                             )
                         }
 
@@ -104,54 +144,96 @@ fun VolumeBoostHud(
                         ) {
                             Surface(
                                 color = activeColor.copy(alpha = 0.16f),
-                                shape = RoundedCornerShape(8.dp)
+                                shape = CircleShape
                             ) {
                                 Text(
-                                    text = "$percent%",
-                                    style = MaterialTheme.typography.labelLarge,
+                                    text = "$clampedPercent%",
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = activeColor,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                                 )
                             }
-                            Text(
-                                text = stringResource(R.string.close_label),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = palette.textSecondary,
-                                modifier = Modifier.clickable { onDismiss() }
+                            Box(
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.textPrimary.copy(alpha = 0.08f))
+                                    .clickable { onDismiss() },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = stringResource(R.string.close_label),
+                                    tint = palette.textSecondary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Barra continua redondeada (sin thumb vertical grueso)
+                    var trackWidthPx by remember { mutableIntStateOf(1) }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(22.dp)
+                            .onSizeChanged { trackWidthPx = it.width.coerceAtLeast(1) }
+                            .pointerInput(Unit) {
+                                detectTapGestures { offset ->
+                                    val ratio = (offset.x / trackWidthPx.toFloat()).coerceIn(0f, 1f)
+                                    onPercentChange((ratio * 300f).roundToInt().coerceIn(0, 300))
+                                }
+                            }
+                            .pointerInput(Unit) {
+                                detectHorizontalDragGestures { change, _ ->
+                                    change.consume()
+                                    val ratio = (change.position.x / trackWidthPx.toFloat()).coerceIn(0f, 1f)
+                                    onPercentChange((ratio * 300f).roundToInt().coerceIn(0, 300))
+                                }
+                            },
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(CircleShape)
+                                .background(palette.trackBg)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(animatedFraction.coerceIn(0f, 1f))
+                                    .clip(CircleShape)
+                                    .background(activeColor)
                             )
                         }
                     }
 
-                    Slider(
-                        value = percent.coerceIn(0, 300).toFloat(),
-                        onValueChange = { onPercentChange(it.roundToInt().coerceIn(0, 300)) },
-                        valueRange = 0f..300f,
-                        colors = SliderDefaults.colors(
-                            thumbColor = activeColor,
-                            activeTrackColor = activeColor,
-                            inactiveTrackColor = palette.trackBg
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
+                    // Chips cápsula de acceso rápido (100% / 200% / 300%)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         listOf(100, 200, 300).forEach { preset ->
-                            val selected = (preset == 100 && percent in 95..105) ||
-                                (preset == 200 && percent in 195..205) ||
-                                (preset == 300 && percent >= 295)
+                            val selected = (preset == 100 && clampedPercent in 95..105) ||
+                                (preset == 200 && clampedPercent in 195..205) ||
+                                (preset == 300 && clampedPercent >= 295)
                             val presetColor = when (preset) {
                                 200 -> Color(0xFFFFB300)
                                 300 -> Color(0xFFFF5252)
                                 else -> palette.accent
                             }
+                            val selectedTextColor = when (preset) {
+                                300 -> Color.White
+                                200 -> Color.Black
+                                else -> palette.onAccent
+                            }
                             Surface(
                                 onClick = { onPercentChange(preset) },
-                                shape = RoundedCornerShape(10.dp),
+                                shape = CircleShape,
                                 color = if (selected) presetColor else palette.chipUnselectedBg,
                                 border = BorderStroke(
                                     1.dp,
@@ -161,13 +243,8 @@ fun VolumeBoostHud(
                             ) {
                                 Box(
                                     contentAlignment = Alignment.Center,
-                                    modifier = Modifier.padding(vertical = 6.dp)
+                                    modifier = Modifier.padding(vertical = 5.dp)
                                 ) {
-                                    val selectedTextColor = when (preset) {
-                                        300 -> Color.White
-                                        200 -> Color.Black
-                                        else -> palette.onAccent
-                                    }
                                     Text(
                                         text = "$preset%",
                                         style = MaterialTheme.typography.labelMedium,

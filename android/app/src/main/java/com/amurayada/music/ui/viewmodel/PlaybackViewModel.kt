@@ -790,10 +790,31 @@ class PlaybackViewModel(
      * @param song La pista que se reproducirá de inmediato.
      * @param songList La lista completa que conformará la cola de reproducción actual.
      */
-    fun playSong(song: Song, songList: List<Song> = listOf(song), startPositionMs: Long = 0L) {
+    fun playSong(
+        song: Song,
+        songList: List<Song> = listOf(song),
+        startPositionMs: Long = 0L,
+        openPlayer: Boolean = true
+    ) {
         viewModelScope.launch {
+            val isSameSong = currentSong != null &&
+                currentSong?.id == song.id &&
+                (currentSong?.path == song.path || song.path.isBlank())
+            if (isSameSong && startPositionMs == 0L) {
+                if (playbackState !is PlaybackState.Playing && playbackState !is PlaybackState.Loading) {
+                    mediaController?.play()
+                }
+                if (openPlayer) {
+                    _expandPlayerEvent.emit(Unit)
+                }
+                return@launch
+            }
+
             currentSong = song
             queue = songList
+            if (openPlayer) {
+                _expandPlayerEvent.emit(Unit)
+            }
             
             // RESET DE ESTADO INMEDIATO: Limpiamos metadatos residuales para evitar inconsistencias en la UI
             youtubeVideoUrl = null
@@ -867,7 +888,7 @@ class PlaybackViewModel(
             if (currentSong?.id == song.id) {
                 if (newQueue.isNotEmpty()) {
                     val nextIndex = index.coerceAtMost(newQueue.lastIndex)
-                    playSong(newQueue[nextIndex], newQueue)
+                    playSong(newQueue[nextIndex], newQueue, openPlayer = false)
                 } else {
                     mediaController?.stop()
                 }

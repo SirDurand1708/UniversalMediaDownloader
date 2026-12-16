@@ -6,6 +6,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,7 +15,10 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,8 +39,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -282,47 +288,101 @@ fun LarkStyleMusicScreen(
                 }
             }
         } else {
-            // Buscador activo en vivo
+            // Buscador activo en vivo (cápsula compacta de 1 línea)
+            val searchFocusRequester = remember { FocusRequester() }
+            LaunchedEffect(Unit) {
+                searchFocusRequester.requestFocus()
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                TextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text("Buscar en tu música local...", color = Color.Gray) },
-                    singleLine = true,
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = titaniumCard,
-                        unfocusedContainerColor = titaniumCard,
-                        focusedTextColor = MusicTextPrimary,
-                        unfocusedTextColor = MusicTextPrimary,
-                        cursorColor = neonCyan,
-                        focusedIndicatorColor = neonCyan,
-                        unfocusedIndicatorColor = Color.Transparent
-                    ),
-                    shape = RoundedCornerShape(12.dp),
-                    leadingIcon = {
-                        Icon(Icons.Rounded.Search, contentDescription = null, tint = neonCyan)
-                    },
-                    trailingIcon = {
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(42.dp),
+                    shape = CircleShape,
+                    color = titaniumCard,
+                    border = BorderStroke(
+                        1.dp,
+                        if (searchQuery.isNotEmpty()) neonCyan.copy(alpha = 0.65f) else MusicTextPrimary.copy(alpha = 0.12f)
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = null,
+                            tint = neonCyan,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            if (searchQuery.isEmpty()) {
+                                Text(
+                                    text = "Buscar en tu música...",
+                                    color = Color.Gray,
+                                    fontSize = 14.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            BasicTextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                singleLine = true,
+                                textStyle = TextStyle(
+                                    color = MusicTextPrimary,
+                                    fontSize = 14.sp
+                                ),
+                                cursorBrush = SolidColor(neonCyan),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .focusRequester(searchFocusRequester)
+                            )
+                        }
                         if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Limpiar", tint = Color.Gray)
+                            Box(
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .background(MusicTextPrimary.copy(alpha = 0.10f))
+                                    .clickable { searchQuery = "" },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Limpiar",
+                                    tint = MusicTextPrimary.copy(alpha = 0.75f),
+                                    modifier = Modifier.size(14.dp)
+                                )
                             }
                         }
                     }
-                )
-                Spacer(Modifier.width(8.dp))
-                TextButton(onClick = {
-                    isSearchActive = false
-                    searchQuery = ""
-                }) {
-                    Text("Cancelar", color = MusicTextPrimary)
                 }
+                Text(
+                    text = "Cancelar",
+                    color = neonCyan,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable {
+                            isSearchActive = false
+                            searchQuery = ""
+                        }
+                        .padding(horizontal = 6.dp, vertical = 8.dp)
+                )
             }
             if (searchQuery.isBlank() && searchHistory.isNotEmpty()) {
                 LazyRow(
@@ -533,20 +593,8 @@ fun LarkStyleMusicScreen(
             }
 
             LarkCategory.PLAYLISTS -> {
-                val smartPlaylists = remember(rawSongs, playbackViewModel.mostPlayed, playbackViewModel.favorites) {
-                    val rawMap = rawSongs.associateBy { it.id }
-                    val recentIds = rawSongs.sortedByDescending { it.dateAdded }.take(50).map { it.id }
-                    val mostPlayedIds = playbackViewModel.mostPlayed.mapNotNull { rawMap[it.id]?.id }.take(50)
-                    val favIds = playbackViewModel.favorites.mapNotNull { rawMap[it.id]?.id }
-                    listOf(
-                        Playlist(id = -1L, name = "Añadidas recientemente", songIds = recentIds, dateCreated = 0L),
-                        Playlist(id = -2L, name = "Más reproducidas", songIds = mostPlayedIds, dateCreated = 0L),
-                        Playlist(id = -3L, name = "Favoritas", songIds = favIds, dateCreated = 0L)
-                    ).filter { it.songIds.isNotEmpty() }
-                }
                 PlaylistsContent(
                     playlists = playlists,
-                    smartPlaylists = smartPlaylists,
                     allSongs = rawSongs,
                     searchQuery = searchQuery,
                     currentSongId = currentSong?.id,

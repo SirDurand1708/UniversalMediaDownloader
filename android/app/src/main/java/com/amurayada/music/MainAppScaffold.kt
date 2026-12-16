@@ -607,7 +607,7 @@ fun MusicPlayerApp(
                     isPlayerExpanded = false
                     navController.navigate(Screen.Equalizer.route) 
                 },
-                onQueueItemClick = { song -> playbackViewModel.playSong(song, playbackViewModel.queue) },
+                onQueueItemClick = { song -> playbackViewModel.playSong(song, playbackViewModel.queue, openPlayer = false) },
                 onSaveLyrics = { content -> currentSong?.let { playbackViewModel.saveLyrics(it.id, content) } },
                 onRetryLoadLyrics = playbackViewModel::retryLoadLyrics,
                 onSearchLyrics = { currentSong?.let { playbackViewModel.openLyricsSearch(context, it) } },
