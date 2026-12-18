@@ -290,70 +290,80 @@ class PlaybackViewModel(
     }
     
     private fun saveFavorites() {
+        val snapshot = _favorites.take(100)
         viewModelScope.launch {
             try {
-                val jsonArray = JSONArray()
-                _favorites.take(100).forEach { song -> // Limit to 100
-                    jsonArray.put(songToJson(song))
+                val jsonString = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    val jsonArray = JSONArray()
+                    snapshot.forEach { song ->
+                        jsonArray.put(songToJson(song))
+                    }
+                    jsonArray.toString()
                 }
-                preferencesRepository.setFavoritesJson(jsonArray.toString())
-            } catch (e: Exception) {
-                // Ignore save errors
-            }
+                preferencesRepository.setFavoritesJson(jsonString)
+            } catch (_: Exception) {}
         }
     }
     
     private fun saveHistory() {
+        val snapshot = _recentlyPlayed.take(50)
         viewModelScope.launch {
             try {
-                val jsonArray = JSONArray()
-                _recentlyPlayed.take(50).forEach { song -> // Limit to 50
-                    jsonArray.put(songToJson(song))
+                val jsonString = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    val jsonArray = JSONArray()
+                    snapshot.forEach { song ->
+                        jsonArray.put(songToJson(song))
+                    }
+                    jsonArray.toString()
                 }
-                preferencesRepository.setHistoryJson(jsonArray.toString())
-            } catch (e: Exception) {
-                // Ignore save errors
-            }
+                preferencesRepository.setHistoryJson(jsonString)
+            } catch (_: Exception) {}
         }
     }
     
     private fun savePlayCounts() {
+        val snapshot = playCountMap.entries.take(100).map { it.key to it.value }
         viewModelScope.launch {
             try {
-                val jsonObject = JSONObject()
-                playCountMap.entries.take(100).forEach { (id, count) ->
-                    jsonObject.put(id.toString(), count)
+                val jsonString = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    val jsonObject = JSONObject()
+                    snapshot.forEach { (id, count) ->
+                        jsonObject.put(id.toString(), count)
+                    }
+                    jsonObject.toString()
                 }
-                preferencesRepository.setPlayCountsJson(jsonObject.toString())
-            } catch (e: Exception) {
-                // Ignore save errors
-            }
+                preferencesRepository.setPlayCountsJson(jsonString)
+            } catch (_: Exception) {}
         }
     }
 
     private fun saveQueue() {
+        val queueSnapshot = queue.toList()
+        val currentIdx = mediaController?.currentMediaItemIndex ?: 0
+        val positionMs = mediaController?.currentPosition ?: 0L
         viewModelScope.launch {
             try {
-                val currentIdx = mediaController?.currentMediaItemIndex ?: 0
-                // Ventana inteligente: guardar máximo 150 canciones alrededor de la pista actual para no sobrecargar SharedPreferences
-                val (windowedQueue, relativeIndex) = if (queue.size > 150) {
+                val (windowedQueue, relativeIndex) = if (queueSnapshot.size > 150) {
                     val fromIdx = (currentIdx - 50).coerceAtLeast(0)
-                    val toIdx = (fromIdx + 150).coerceAtMost(queue.size)
-                    Pair(queue.subList(fromIdx, toIdx), (currentIdx - fromIdx).coerceIn(0, 149))
+                    val toIdx = (fromIdx + 150).coerceAtMost(queueSnapshot.size)
+                    Pair(queueSnapshot.subList(fromIdx, toIdx), (currentIdx - fromIdx).coerceIn(0, 149))
                 } else {
-                    Pair(queue, currentIdx)
+                    Pair(queueSnapshot, currentIdx)
                 }
 
-                val jsonArray = JSONArray()
-                windowedQueue.forEach { song ->
-                    jsonArray.put(songToJson(song))
+                val jsonString = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    val jsonArray = JSONArray()
+                    windowedQueue.forEach { song ->
+                        jsonArray.put(songToJson(song))
+                    }
+                    jsonArray.toString()
                 }
                 preferencesRepository.savePlaybackQueue(
-                    queueJson = jsonArray.toString(),
+                    queueJson = jsonString,
                     index = relativeIndex,
-                    positionMs = mediaController?.currentPosition ?: 0L
+                    positionMs = positionMs
                 )
-                Log.d("PlaybackViewModel", "Queue saved: ${windowedQueue.size} items (total in memory: ${queue.size})")
+                Log.d("PlaybackViewModel", "Queue saved: ${windowedQueue.size} items (total in memory: ${queueSnapshot.size})")
             } catch (e: Exception) {
                 Log.e("PlaybackViewModel", "Error saving queue", e)
             }
@@ -869,8 +879,6 @@ class PlaybackViewModel(
             }
             
             saveQueue()
-            loadLyrics(song)
-
             
             // Increment play count
             playCountMap[song.id] = (playCountMap[song.id] ?: 0) + 1
@@ -893,11 +901,8 @@ class PlaybackViewModel(
                     mediaController?.stop()
                 }
             } else {
-                // Update controller queue without interrupting playback
-                // Note: This is a simplified approach. Ideally we'd use MediaController.removeMediaItem
-                // But for now we just update the local list and let the user re-select if they want to play from the new queue
-                // Or we can try to sync with controller if possible
                 mediaController?.removeMediaItem(index)
+                saveQueue()
             }
         }
     }
@@ -1018,7 +1023,6 @@ class PlaybackViewModel(
                     }
                     addToHistory(newSong)
                     playCountMap[newSong.id] = (playCountMap[newSong.id] ?: 0) + 1
-                    savePlayCounts()
                     savePlayCounts()
                     loadLyrics(newSong)
 

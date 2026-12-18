@@ -81,6 +81,10 @@ class MusicPlaybackService : MediaLibraryService() {
     private val MAX_IDLE_RETRIES = 3
     private val PLAYBACK_TIMEOUT_MS = 15_000L // 15 segundos para iniciar reproducción antes de forzar salto
 
+    private val mediaRepository by lazy {
+        com.amurayada.music.data.repository.MediaRepository(this)
+    }
+
     /**
      * Listener para cambios de foco de audio.
      * Gestiona interrupciones por llamadas, otras apps de música o asistentes de voz.
@@ -88,11 +92,13 @@ class MusicPlaybackService : MediaLibraryService() {
     private val audioFocusChangeListener = android.media.AudioManager.OnAudioFocusChangeListener { focusChange ->
         when (focusChange) {
             android.media.AudioManager.AUDIOFOCUS_GAIN -> {
-                // Recuperamos el foco total: Restauramos volumen y replay si corresponde
+                // Recuperamos el foco total: Restauramos el volumen configurado y replay si corresponde
                 if (wasPlayingBeforeFocusLoss && !player.isPlaying && player.playbackState == Player.STATE_READY) {
                     player.play()
                 }
-                player.volume = 1.0f
+                val targetVol = com.amurayada.music.utils.AudioEffectsManager.volumeBoost.value
+                    .coerceIn(0, 100) / 100f
+                player.volume = targetVol
             }
             android.media.AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
                  // Pérdida temporal (ej. notificación o llamada corta): Pausamos pero MANTENEMOS el servicio vivo
@@ -228,13 +234,6 @@ class MusicPlaybackService : MediaLibraryService() {
         // Agregamos listeners para actualizaciones de UI (Widget/Notificación)
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                // REFUERZO DE CICLO DE VIDA: Intentamos renovar el servicio si el estado lo permite
-                try {
-                    val restartIntent = Intent(applicationContext, MusicPlaybackService::class.java)
-                    startService(restartIntent)
-                } catch (e: Exception) {
-                    android.util.Log.w("MusicPlaybackService", "startService renovacion no permitida por SO en background: ${e.message}")
-                }
                 updateWidget()
                 startSmoothCrossfadeRamp()
             }
@@ -371,28 +370,6 @@ class MusicPlaybackService : MediaLibraryService() {
                 }
                 return metadata
             }
-
-            override fun getPlaybackState(): Int {
-                val realState = super.getPlaybackState()
-                val wantsToPlay = super.getPlayWhenReady()
-                // MENTIRA PIADOSA: Si QUEREMOS reproducir pero estamos pegados en BUFFERING o IDLE, decimos que estamos READY.
-                if (wantsToPlay && (realState == Player.STATE_BUFFERING || realState == Player.STATE_IDLE)) {
-                    return Player.STATE_READY
-                }
-                return realState
-            }
-            
-            // CRÍTICO: Sobrescribimos isPlaying() para retornar TRUE cuando intentamos reproducir.
-            // Esto evita que Android piense que hemos pausado durante un buffering largo.
-            override fun isPlaying(): Boolean {
-                val wantsToPlay = super.getPlayWhenReady()
-                val realState = super.getPlaybackState()
-                // Si queremos reproducir y estamos en cualquier estado "de trabajo", mentimos diciendo que suena.
-                if (wantsToPlay && (realState == Player.STATE_READY || realState == Player.STATE_BUFFERING)) {
-                    return true
-                }
-                return super.isPlaying()
-            }
         }
         
         val libraryCallback = object : MediaLibrarySession.Callback {
@@ -441,20 +418,15 @@ class MusicPlaybackService : MediaLibraryService() {
                     val future = SettableFuture.create<LibraryResult<ImmutableList<MediaItem>>>()
                     serviceScope.launch(Dispatchers.IO) {
                         try {
-                            val songs = com.amurayada.music.data.repository.MediaRepository(this@MusicPlaybackService)
+                            val songs = mediaRepository
                                 .getAllSongs()
                                 .drop(page * pageSize)
                                 .take(pageSize.coerceAtLeast(1))
                                 .map { song ->
-                                    MediaItem.Builder()
-                                        .setMediaId(song.path)
-                                        .setUri(song.path)
+                                    val baseItem = createMediaItemFromSong(song)
+                                    baseItem.buildUpon()
                                         .setMediaMetadata(
-                                            MediaMetadata.Builder()
-                                                .setTitle(song.title)
-                                                .setArtist(song.artist)
-                                                .setAlbumTitle(song.album)
-                                                .setArtworkUri(song.albumArtUri)
+                                            baseItem.mediaMetadata.buildUpon()
                                                 .setIsBrowsable(false)
                                                 .setIsPlayable(true)
                                                 .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
@@ -1127,24 +1099,6 @@ class MusicPlaybackService : MediaLibraryService() {
                     }
                 }
                 return metadata
-            }
-
-            override fun getPlaybackState(): Int {
-                val realState = super.getPlaybackState()
-                val wantsToPlay = super.getPlayWhenReady()
-                if (wantsToPlay && (realState == Player.STATE_BUFFERING || realState == Player.STATE_IDLE)) {
-                    return Player.STATE_READY
-                }
-                return realState
-            }
-            
-            override fun isPlaying(): Boolean {
-                val wantsToPlay = super.getPlayWhenReady()
-                val realState = super.getPlaybackState()
-                if (wantsToPlay && (realState == Player.STATE_READY || realState == Player.STATE_BUFFERING)) {
-                    return true
-                }
-                return super.isPlaying()
             }
         }
         

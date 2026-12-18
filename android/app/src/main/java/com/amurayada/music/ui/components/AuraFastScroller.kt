@@ -140,7 +140,7 @@ fun AuraFastScroller(
                     modifier = Modifier
                         .width(28.dp)
                         .height(thumbHeightDp)
-                        .pointerInput(totalItems, usableHeightPx) {
+                        .pointerInput(totalItems, usableHeightPx, headerItemCount, listState) {
                             detectVerticalDragGestures(
                                 onDragStart = {
                                     isDragging = true

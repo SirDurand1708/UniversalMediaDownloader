@@ -121,7 +121,7 @@ fun QueueSheet(
                     val containerHeight = maxHeight
                     val containerHeightPx = with(density) { containerHeight.toPx() }
                     
-                    LaunchedEffect(draggingItem, draggingItemOffset) {
+                    LaunchedEffect(draggingItem != null) {
                         if (draggingItem != null) {
                             val scrollThreshold = 150f
                             val maxScrollSpeed = 30f
@@ -170,9 +170,10 @@ fun QueueSheet(
                     ) {
                         itemsIndexed(
                             items = queue,
-                            key = { index, song -> "${song.id}_$index" },
+                            key = { _, song -> song.id },
                             contentType = { _, _ -> "queue_item" }
                         ) { index, song ->
+                            val currentIndex by rememberUpdatedState(index)
                             val isPlaying = song.id == currentSong.id
                             val isDragging = index == draggingIndex
                             
@@ -272,14 +273,14 @@ fun QueueSheet(
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                                             modifier = Modifier
                                                 .size(24.dp)
-                                                .pointerInput(Unit) {
+                                                .pointerInput(song.id) {
                                                     detectDragGestures(
                                                         onDragStart = {
                                                             draggingItem = song
-                                                            draggingIndex = index
+                                                            draggingIndex = currentIndex
                                                             lastSwappedIndex = -1
                                                             hapticFeedback.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                                            val itemInfo = listState.layoutInfo.visibleItemsInfo.find { it.index == index }
+                                                            val itemInfo = listState.layoutInfo.visibleItemsInfo.find { it.index == currentIndex }
                                                             if (itemInfo != null) {
                                                                 draggingItemOffset = itemInfo.offset.toFloat()
                                                             }

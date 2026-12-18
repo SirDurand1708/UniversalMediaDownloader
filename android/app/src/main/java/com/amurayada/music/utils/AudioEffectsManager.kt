@@ -47,17 +47,23 @@ object AudioEffectsManager {
         
         val levelsJson = prefs.getString("levels", null)
         if (levelsJson != null) {
-            val levelsMap = mutableMapOf<Int, Int>()
-            val json = JSONObject(levelsJson)
-            json.keys().forEach { key ->
-                levelsMap[key.toInt()] = json.getInt(key)
+            try {
+                val levelsMap = mutableMapOf<Int, Int>()
+                val json = JSONObject(levelsJson)
+                json.keys().forEach { key ->
+                    key.toIntOrNull()?.let { band ->
+                        levelsMap[band] = json.getInt(key)
+                    }
+                }
+                _bandLevels.value = levelsMap
+            } catch (e: Exception) {
+                android.util.Log.w("AudioEffectsManager", "No se pudieron leer niveles guardados: ${e.message}")
             }
-            _bandLevels.value = levelsMap
         }
     }
 
     private fun initEffects(sessionId: Int) {
-        release()
+        releaseEffectsInternal()
 
         // 1. Equalizer independiente
         try {
@@ -250,7 +256,7 @@ object AudioEffectsManager {
         }
     }
     
-    fun release() {
+    private fun releaseEffectsInternal() {
         try { equalizer?.release() } catch (_: Exception) {}
         equalizer = null
         try { bassBoost?.release() } catch (_: Exception) {}
@@ -259,6 +265,10 @@ object AudioEffectsManager {
         virtualizer = null
         try { loudnessEnhancer?.release() } catch (_: Exception) {}
         loudnessEnhancer = null
+    }
+
+    fun release() {
+        releaseEffectsInternal()
         audioSessionId = 0
     }
 }

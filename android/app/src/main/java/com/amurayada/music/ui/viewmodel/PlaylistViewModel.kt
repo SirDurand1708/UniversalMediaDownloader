@@ -84,6 +84,12 @@ class PlaylistViewModel(
         }
     }
 
+    fun moveSongInPlaylistById(playlistId: Long, fromSongId: Long, toSongId: Long) {
+        viewModelScope.launch {
+            repository.moveSongInPlaylistById(playlistId, fromSongId, toSongId)
+        }
+    }
+
     fun moveSongInPlaylist(playlistId: Long, fromIndex: Int, toIndex: Int) {
         viewModelScope.launch {
             repository.moveSongInPlaylist(playlistId, fromIndex, toIndex)

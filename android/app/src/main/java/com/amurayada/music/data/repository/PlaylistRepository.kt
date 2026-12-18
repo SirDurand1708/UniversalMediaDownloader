@@ -212,6 +212,27 @@ class PlaylistRepository(private val context: Context) {
         }
     }
 
+    suspend fun moveSongInPlaylistById(playlistId: Long, fromSongId: Long, toSongId: Long) {
+        if (fromSongId == toSongId) return
+        _playlists.value = _playlists.value.map { playlist ->
+            if (playlist.id == playlistId) {
+                val fromIdx = playlist.songIds.indexOf(fromSongId)
+                val toIdx = playlist.songIds.indexOf(toSongId)
+                if (fromIdx in playlist.songIds.indices && toIdx in playlist.songIds.indices && fromIdx != toIdx) {
+                    val mutable = playlist.songIds.toMutableList()
+                    val item = mutable.removeAt(fromIdx)
+                    mutable.add(toIdx, item)
+                    playlist.copy(songIds = mutable)
+                } else {
+                    playlist
+                }
+            } else {
+                playlist
+            }
+        }
+        scheduleDebouncedSave()
+    }
+
     suspend fun moveSongInPlaylist(playlistId: Long, fromIndex: Int, toIndex: Int) {
         _playlists.value = _playlists.value.map { playlist ->
             if (playlist.id == playlistId &&
@@ -273,11 +294,15 @@ class PlaylistRepository(private val context: Context) {
     suspend fun updatePlaylistArtwork(playlistId: Long, sourceUri: android.net.Uri?) {
         val savedPath: String? = withContext(Dispatchers.IO) {
             val coversDir = File(context.filesDir, "playlist_covers").apply { mkdirs() }
-            val destFile = File(coversDir, "cover_${playlistId}.jpg")
+            coversDir.listFiles { _, name ->
+                name.startsWith("cover_${playlistId}.") || name.startsWith("cover_${playlistId}_")
+            }?.forEach { old ->
+                try { old.delete() } catch (_: Exception) {}
+            }
             if (sourceUri == null) {
-                if (destFile.exists()) destFile.delete()
                 return@withContext null
             }
+            val destFile = File(coversDir, "cover_${playlistId}_${System.currentTimeMillis()}.jpg")
             try {
                 context.contentResolver.openInputStream(sourceUri)?.use { input ->
                     destFile.outputStream().use { output ->

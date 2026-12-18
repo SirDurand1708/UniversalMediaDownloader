@@ -310,7 +310,11 @@ internal fun MainNavGraph(
                             playlistViewModel.addSongsToPlaylist(playlistId, batch.map { it.id })
                         },
                         onMoveSong = { from, to ->
-                            playlistViewModel.moveSongInPlaylist(playlistId, from, to)
+                            val fromId = playlistSongs.getOrNull(from)?.id
+                            val toId = playlistSongs.getOrNull(to)?.id
+                            if (fromId != null && toId != null) {
+                                playlistViewModel.moveSongInPlaylistById(playlistId, fromId, toId)
+                            }
                         },
                         onPlayOrderedList = { song, ordered ->
                             playbackViewModel.playSong(song, ordered)

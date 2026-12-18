@@ -140,7 +140,12 @@ fun EqualizerScreen(
                     
                     for (i in 0 until bandCount) {
                         val level = bandLevels[i] ?: 0
-                        val normalizedLevel = (level - levelRange.first).toFloat() / (levelRange.second - levelRange.first)
+                        val rangeSpan = levelRange.second - levelRange.first
+                        val normalizedLevel = if (rangeSpan > 0) {
+                            (level - levelRange.first).toFloat() / rangeSpan
+                        } else {
+                            0.05f
+                        }
                         val animatedHeight by animateFloatAsState(
                             targetValue = if (isEnabled) normalizedLevel.coerceIn(0.05f, 1f) else 0.05f,
                             animationSpec = tween(300),

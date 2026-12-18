@@ -91,6 +91,8 @@ fun VideoPlayerScreen(
         }
     }
 
+    var playerError by remember { mutableStateOf<String?>(null) }
+
     val exoPlayer = remember {
         val audioAttributes = androidx.media3.common.AudioAttributes.Builder()
             .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE)
@@ -111,9 +113,26 @@ fun VideoPlayerScreen(
             }
     }
 
+    LaunchedEffect(activePath) {
+        playerError = null
+        val targetUri = if (activePath.startsWith("http://") || activePath.startsWith("https://") || activePath.startsWith("content://")) {
+            Uri.parse(activePath)
+        } else {
+            Uri.fromFile(File(activePath))
+        }
+        val currentUri = exoPlayer.currentMediaItem?.localConfiguration?.uri
+        if (currentUri != targetUri) {
+            exoPlayer.setMediaItem(MediaItem.fromUri(targetUri))
+            exoPlayer.prepare()
+            exoPlayer.playWhenReady = true
+            currentPosition = 0L
+        }
+    }
+
     val playAtIndex: (Int) -> Unit = { targetIndex ->
         val item = queue.getOrNull(targetIndex)
         if (item != null) {
+            playerError = null
             activeIndex = targetIndex
             val nextPath = item.localFilePath ?: item.url
             val uri = if (nextPath.startsWith("http://") || nextPath.startsWith("https://") || nextPath.startsWith("content://")) {
@@ -136,10 +155,16 @@ fun VideoPlayerScreen(
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_READY) {
+                    playerError = null
                     duration = exoPlayer.duration.coerceAtLeast(0L)
                 } else if (playbackState == Player.STATE_ENDED && queue.size > 1 && activeIndex + 1 < queue.size) {
                     playAtIndex(activeIndex + 1)
                 }
+            }
+
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                playerError = error.localizedMessage?.takeIf { it.isNotBlank() }
+                    ?: "No se pudo reproducir este video"
             }
         }
         exoPlayer.addListener(listener)
@@ -457,7 +482,11 @@ fun VideoPlayerScreen(
 
                     IconButton(
                         onClick = {
-                            val newPos = (exoPlayer.currentPosition + 10000).coerceAtMost(duration)
+                            val newPos = if (duration > 0L) {
+                                (exoPlayer.currentPosition + 10000).coerceAtMost(duration)
+                            } else {
+                                exoPlayer.currentPosition + 10000
+                            }
                             exoPlayer.seekTo(newPos)
                             currentPosition = newPos
                         },
@@ -572,6 +601,64 @@ fun VideoPlayerScreen(
                 Icon(Icons.Rounded.LockOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Desbloquear")
+            }
+        }
+
+        if (playerError != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.82f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    color = Color(0xFF181A20),
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier
+                        .padding(horizontal = 24.dp)
+                        .widthIn(max = 360.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ErrorOutline,
+                            contentDescription = null,
+                            tint = Color(0xFFFF5252),
+                            modifier = Modifier.size(36.dp)
+                        )
+                        Text(
+                            text = "Error al reproducir",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp
+                        )
+                        Text(
+                            text = playerError ?: "No se pudo cargar el video",
+                            color = Color.White.copy(alpha = 0.75f),
+                            fontSize = 13.sp,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedButton(onClick = onBackClick) {
+                                Text("Volver", color = Color.White)
+                            }
+                            Button(
+                                onClick = {
+                                    playerError = null
+                                    exoPlayer.prepare()
+                                    exoPlayer.playWhenReady = true
+                                }
+                            ) {
+                                Text("Reintentar")
+                            }
+                        }
+                    }
+                }
             }
         }
     }

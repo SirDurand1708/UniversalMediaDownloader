@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -174,6 +175,7 @@ fun VolumeBoostHud(
 
                     // Barra continua redondeada (sin thumb vertical grueso)
                     var trackWidthPx by remember { mutableIntStateOf(1) }
+                    val currentOnPercentChange by rememberUpdatedState(onPercentChange)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -182,14 +184,14 @@ fun VolumeBoostHud(
                             .pointerInput(Unit) {
                                 detectTapGestures { offset ->
                                     val ratio = (offset.x / trackWidthPx.toFloat()).coerceIn(0f, 1f)
-                                    onPercentChange((ratio * 300f).roundToInt().coerceIn(0, 300))
+                                    currentOnPercentChange((ratio * 300f).roundToInt().coerceIn(0, 300))
                                 }
                             }
                             .pointerInput(Unit) {
                                 detectHorizontalDragGestures { change, _ ->
                                     change.consume()
                                     val ratio = (change.position.x / trackWidthPx.toFloat()).coerceIn(0f, 1f)
-                                    onPercentChange((ratio * 300f).roundToInt().coerceIn(0, 300))
+                                    currentOnPercentChange((ratio * 300f).roundToInt().coerceIn(0, 300))
                                 }
                             },
                         contentAlignment = Alignment.CenterStart

@@ -215,6 +215,7 @@ class MainActivity : ComponentActivity() {
         } else if ((requestCode == 1003 || requestCode == 1002) && resultCode == android.app.Activity.RESULT_OK) {
             if (requestCode == 1003) {
                 libraryViewModel.retryPendingTagEdit(this)
+                libraryViewModel.completePendingDeleteIfAny()
             }
             libraryViewModel.loadLibrary()
         }
@@ -230,6 +231,7 @@ class MainActivity : ComponentActivity() {
         } catch (_: Exception) {}
         setupFullScreen()
         if (savedInstanceState != null) {
+            pendingSharedDownloadsNav = savedInstanceState.getBoolean("pending_shared_downloads_nav", false)
             val hasAlbumId = savedInstanceState.containsKey("pending_album_id")
             if (hasAlbumId) {
                 val aid = savedInstanceState.getLong("pending_album_id")
@@ -400,8 +402,12 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         restoreFullScreenUI()
         if (hasResumedOnce) {
-            libraryViewModel.loadLibrary()
-            videosViewModel.loadVideos()
+            if (libraryViewModel.songs.isEmpty() && !libraryViewModel.isLoading) {
+                libraryViewModel.loadLibrary()
+            }
+            if (videosViewModel.videos.value.isEmpty() && !videosViewModel.isLoading.value) {
+                videosViewModel.loadVideos()
+            }
         } else {
             hasResumedOnce = true
         }
@@ -419,6 +425,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        outState.putBoolean("pending_shared_downloads_nav", pendingSharedDownloadsNav)
         pendingAlbumUpdate?.let { (aid, atitle, aartist) ->
             outState.putLong("pending_album_id", aid)
             outState.putString("pending_album_title", atitle)

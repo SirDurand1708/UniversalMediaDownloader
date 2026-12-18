@@ -6,8 +6,10 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.TransferListener
 import com.amurayada.music.data.model.Song
 import com.amurayada.music.data.repository.StreamRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
 
 /**
  * A [DataSource] that resolves YouTube URLs to actual stream URLs just-in-time.
@@ -38,25 +40,29 @@ class ResolvingDataSource(
 
         // Check if resolution is needed (is it a YouTube URL?)
         if (isYouTubeUrl(originalUri.toString())) {
-             // Resolve synchronously (we are already on a background thread in ExoPlayer)
-             try {
-                 val resolvedString = runBlocking {
-                     withTimeoutOrNull(8_000L) {
-                         // Create a dummy song just to pass the path
-                         val dummySong = Song(0, "", "", "", 0, null, originalUri.toString(), 0L)
-                         streamRepository.getStreamUrl(dummySong)
-                     }
-                 }
-                 
-                 if (resolvedString != null) {
-                     resolvedUri = Uri.parse(resolvedString)
-                     android.util.Log.d("ResolvingDataSource", "Resolved: $originalUri -> $resolvedUri")
-                 } else {
-                     android.util.Log.e("ResolvingDataSource", "Failed to resolve: $originalUri")
-                 }
-             } catch (e: Exception) {
-                 e.printStackTrace()
-             }
+            // Resolve synchronously (we are already on a background thread in ExoPlayer)
+            val resolvedString = try {
+                runBlocking {
+                    withTimeoutOrNull(8_000L) {
+                        // Create a dummy song just to pass the path
+                        val dummySong = Song(0, "", "", "", 0, null, originalUri.toString(), 0L)
+                        streamRepository.getStreamUrl(dummySong)
+                    }
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                android.util.Log.e("ResolvingDataSource", "Error resolving: $originalUri", e)
+                null
+            }
+
+            if (resolvedString != null) {
+                resolvedUri = Uri.parse(resolvedString)
+                android.util.Log.d("ResolvingDataSource", "Resolved: $originalUri -> $resolvedUri")
+            } else {
+                android.util.Log.e("ResolvingDataSource", "Failed to resolve: $originalUri")
+                throw IOException("No se pudo resolver la URL de audio: $originalUri")
+            }
         }
 
         // Create new DataSpec with resolved URI (and empty key to avoid caching conflicts if needed)

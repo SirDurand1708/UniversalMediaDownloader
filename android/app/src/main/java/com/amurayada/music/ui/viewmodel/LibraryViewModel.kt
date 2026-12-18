@@ -312,11 +312,26 @@ class LibraryViewModel(
         _permissionEvent.value = null
     }
 
+    private var pendingDeleteSong: Song? = null
+    private var pendingDeleteCallback: (() -> Unit)? = null
+
+    fun completePendingDeleteIfAny() {
+        val song = pendingDeleteSong ?: return
+        val callback = pendingDeleteCallback
+        pendingDeleteSong = null
+        pendingDeleteCallback = null
+        viewModelScope.launch(Dispatchers.IO) {
+            finalizeSongDeletion(song, getApplication(), callback)
+        }
+    }
+
     fun deleteSong(song: Song, context: android.content.Context, onComplete: () -> Unit = {}) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 when (val outcome = mediaCleanupRepository.deleteAudioSong(song)) {
                     is AudioDeleteResult.RequiresPermission -> {
+                        pendingDeleteSong = song
+                        pendingDeleteCallback = onComplete
                         _permissionEvent.postValue(
                             androidx.activity.result.IntentSenderRequest.Builder(outcome.intentSender).build()
                         )
@@ -324,6 +339,19 @@ class LibraryViewModel(
                     }
                     is AudioDeleteResult.Deleted -> Unit
                 }
+                finalizeSongDeletion(song, context, onComplete)
+            } catch (e: Exception) {
+                android.util.Log.e("LibraryViewModel", "Error eliminando canción", e)
+            }
+        }
+    }
+
+    private suspend fun finalizeSongDeletion(
+        song: Song,
+        context: android.content.Context,
+        onComplete: (() -> Unit)?
+    ) {
+        try {
 
                 // 2. Solo tras confirmar eliminación física (o inexistencia real), limpiar BD, caché y estado UI
                 markSongDeleted(song)
@@ -359,16 +387,15 @@ class LibraryViewModel(
                 // 5. Recargar biblioteca local y notificar término
                 loadLibrary()
                 withContext(Dispatchers.Main) {
-                    onComplete()
+                    onComplete?.invoke()
                 }
             } catch (e: Exception) {
                 android.util.Log.e("LibraryViewModel", "Error eliminando canción: ${e.message}")
                 com.omnivault.media.utils.LocalCrashLogger.logError("LibraryVM", "Error eliminando canción ${song.title}", e)
                 withContext(Dispatchers.Main) {
-                    onComplete()
+                    onComplete?.invoke()
                 }
             }
-        }
     }
 
     var isLoading by mutableStateOf(false)
