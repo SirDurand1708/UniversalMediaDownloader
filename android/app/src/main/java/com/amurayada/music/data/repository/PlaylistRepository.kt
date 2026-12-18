@@ -3,10 +3,15 @@ package com.amurayada.music.data.repository
 import android.content.Context
 import com.amurayada.music.data.model.Playlist
 import com.omnivault.media.utils.PlaylistBackupManager
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -17,6 +22,8 @@ import java.io.File
 class PlaylistRepository(private val context: Context) {
     private val playlistsFile = File(context.filesDir, "playlists.json")
     private val writeMutex = Mutex()
+    private val repoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var pendingSaveJob: Job? = null
 
     private val _playlists = MutableStateFlow<List<Playlist>>(emptyList())
     val playlists: StateFlow<List<Playlist>> = _playlists.asStateFlow()
@@ -197,6 +204,14 @@ class PlaylistRepository(private val context: Context) {
         savePlaylists()
     }
 
+    private fun scheduleDebouncedSave() {
+        pendingSaveJob?.cancel()
+        pendingSaveJob = repoScope.launch {
+            delay(450)
+            savePlaylists()
+        }
+    }
+
     suspend fun moveSongInPlaylist(playlistId: Long, fromIndex: Int, toIndex: Int) {
         _playlists.value = _playlists.value.map { playlist ->
             if (playlist.id == playlistId &&
@@ -212,7 +227,7 @@ class PlaylistRepository(private val context: Context) {
                 playlist
             }
         }
-        savePlaylists()
+        scheduleDebouncedSave()
     }
 
     suspend fun removeSongsFromPlaylist(playlistId: Long, songIds: List<Long>) {

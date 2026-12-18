@@ -1,4 +1,5 @@
 # Memoria del Proyecto — UniversalMediaDownloader (OmniVault / Aura Player)
+last_verified_commit: a5eb5aa
 
 ## 1. Arquitectura y Puntos Clave
 - **Multiplataforma:** El repositorio reúne la app Desktop en Python (`CustomTkinter` + `yt-dlp` + `FFmpeg` + `aria2c`), la capa web y la app Android nativa en `android/` (`Kotlin` + `Jetpack Compose` + `Media3 ExoPlayer`).
@@ -16,7 +17,7 @@
 - **Análisis de Enlaces (Android):** Fast-path nativo en Kotlin (`MediaExtractor.analyze`) para YouTube, TikTok, Instagram, Facebook y X con timeout estricto de 4s; `yt-dlp` lazy-initialized solo para sitios genéricos o al pulsar Descargar; prohibido repetir `extractMetadata` dentro de `executeDownload` (reutilizar metadata cacheada/enviada).
 
 ## 3. Trampas Conocidas (Gotchas)
-- **Sin Android SDK local en Windows:** Esta máquina no tiene `ANDROID_HOME` instalado, así que Gradle/Kotlin se compila en **GitHub Actions**. Antes de hacer tag/push de cambios en `.kt`, revisar manualmente todos los nombres de variables, imports y tipos en el `git diff` (ej. en `v2.5.18` falló `:app:compileReleaseKotlin` por usar `completedSongs` en vez de `downloadedSongs` en `OmniVaultDownloaderScreen.kt`).
+- **Android SDK local configurado en Windows:** `ANDROID_HOME` y `ANDROID_SDK_ROOT` apuntan a `C:\Users\georg\AppData\Local\Android\Sdk` (con `cmdline-tools 12.0`, `platform-tools` / `adb 37.0.3`, `platforms;android-36`, `platforms;android-34`, `build-tools;35.0.0`, `build-tools;34.0.0`, y `android/local.properties` creado). Ya se puede compilar y probar localmente con `.\gradlew.bat compileDebugKotlin` sin depender solo de GitHub Actions.
 - **Logs de GitHub Actions:** Si un workflow falla, los logs completos requieren sesión iniciada en GitHub; revisar primero el diff local o compartir el extracto del log.
 - **Chocolatey Shims en Windows CI:** `C:\ProgramData\chocolatey\bin\ffmpeg.exe` y `aria2c.exe` son *shims* (~20 KB) que devuelven `-1` (`4294967295`) en otra PC. `release.yml` copia los binarios reales (`> 500 KB`) desde `chocolatey\lib\` y `downloader.py` descarta shims `< 200 KB`.
 - **Versión Desktop Dinámica:** `build_exe.py` copia `version.json` a `dist/OmniVault/` y `updater.py` lee la versión local desde ahí (nunca dejar `CURRENT_VERSION` desfasado).

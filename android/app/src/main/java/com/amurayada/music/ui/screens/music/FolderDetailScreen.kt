@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -18,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.amurayada.music.data.model.Song
+import com.amurayada.music.ui.components.AuraFastScroller
 import com.amurayada.music.ui.components.SongListItem
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -85,12 +87,17 @@ fun FolderDetailScreen(
                 )
             }
         } else {
-            LazyColumn(
+            val listState = rememberLazyListState()
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(paddingValues),
-                contentPadding = PaddingValues(bottom = 96.dp)
+                    .padding(paddingValues)
             ) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 96.dp)
+                ) {
                 item {
                     Row(
                         modifier = Modifier
@@ -162,6 +169,13 @@ fun FolderDetailScreen(
                         }
                     )
                 }
+            }
+                AuraFastScroller(
+                    listState = listState,
+                    totalItems = songs.size,
+                    headerItemCount = 1,
+                    labelForIndex = { idx -> "#${idx + 1}" }
+                )
             }
         }
     }

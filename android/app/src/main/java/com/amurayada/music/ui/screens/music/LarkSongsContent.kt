@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import com.amurayada.music.ui.components.AuraFastScroller
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -428,7 +429,7 @@ internal fun SongsListContent(
                         inSelectionMode = inSelectionMode,
                         isSelected = isSelected,
                         lrcKeys = lrcKeys,
-                        showAlphabetPadding = showAlphabetIndex,
+                        showAlphabetPadding = false,
                         onClick = {
                             if (inSelectionMode) {
                                 if (isSelected) selectedIds.remove(song.id) else selectedIds.add(song.id)
@@ -452,72 +453,22 @@ internal fun SongsListContent(
                 }
             }
 
-            if (showAlphabetIndex) {
-                val alphabet = remember { ('A'..'Z').map { it.toString() } }
-                var activeLetter by remember { mutableStateOf<String?>(null) }
-                var barHeightPx by remember { mutableIntStateOf(1) }
-
-                val jumpToLetter: (Float) -> Unit = { y ->
-                    val idx = ((y / barHeightPx.toFloat()) * alphabet.size).toInt().coerceIn(0, alphabet.lastIndex)
-                    val letter = alphabet[idx]
-                    activeLetter = letter
-                    val songIdx = songs.indexOfFirst { it.title.trimStart().startsWith(letter, ignoreCase = true) }
-                    if (songIdx >= 0) {
-                        scope.launch { listState.scrollToItem(songIdx + 1) }
+            AuraFastScroller(
+                listState = listState,
+                totalItems = songs.size,
+                headerItemCount = 1,
+                labelForIndex = { idx ->
+                    val song = songs.getOrNull(idx)
+                    if (song == null) {
+                        null
+                    } else if (showAlphabetIndex) {
+                        val first = song.title.trimStart().firstOrNull()?.uppercaseChar()
+                        if (first != null && first in 'A'..'Z') first.toString() else "#"
+                    } else {
+                        "#${idx + 1}"
                     }
                 }
-
-                if (activeLetter != null) {
-                    Surface(
-                        color = MusicAccent,
-                        shape = CircleShape,
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .size(64.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = activeLetter ?: "",
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MusicOnAccent
-                            )
-                        }
-                    }
-                }
-
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 2.dp, top = 48.dp, bottom = 56.dp)
-                        .onSizeChanged { barHeightPx = it.height.coerceAtLeast(1) }
-                        .pointerInput(songs) {
-                            detectVerticalDragGestures(
-                                onDragStart = { offset -> jumpToLetter(offset.y) },
-                                onVerticalDrag = { change, _ -> jumpToLetter(change.position.y) },
-                                onDragEnd = { activeLetter = null },
-                                onDragCancel = { activeLetter = null }
-                            )
-                        },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    alphabet.forEach { letter ->
-                        Text(
-                            text = letter,
-                            fontSize = 9.sp,
-                            fontWeight = if (activeLetter == letter) FontWeight.ExtraBold else FontWeight.Medium,
-                            color = if (activeLetter == letter) MusicAccent else MusicTextPrimary.copy(alpha = 0.5f),
-                            modifier = Modifier
-                                .clickable {
-                                    val songIdx = songs.indexOfFirst { it.title.trimStart().startsWith(letter, ignoreCase = true) }
-                                    if (songIdx >= 0) scope.launch { listState.scrollToItem(songIdx + 1) }
-                                }
-                                .padding(horizontal = 4.dp)
-                        )
-                    }
-                }
-            }
+            )
 
             AnimatedVisibility(
                 visible = showScrollToTop,
@@ -525,7 +476,7 @@ internal fun SongsListContent(
                 exit = fadeOut() + scaleOut(),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = if (showAlphabetIndex) 36.dp else 16.dp, bottom = 16.dp)
+                    .padding(end = 16.dp, bottom = 16.dp)
             ) {
                 SmallFloatingActionButton(
                     onClick = { scope.launch { listState.animateScrollToItem(0) } },

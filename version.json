@@ -1,19 +1,19 @@
 {
-  "version": "2.5.66",
-  "version_code": 316,
-  "release_date": "2026-12-16",
-  "title": "OmniVault v2.5.66 — UI de Búsqueda/Volumen & Reproducción Directa",
-  "changelog": "✨ v2.5.66: Barra de búsqueda en cápsula compacta, HUD de Super Volumen rediseñado, apertura automática del reproductor al pulsar cualquier canción sin reiniciar la pista actual y eliminación de Playlists Inteligentes automáticas",
+  "version": "2.5.67",
+  "version_code": 317,
+  "release_date": "2026-12-18",
+  "title": "OmniVault v2.5.67 — Fast Scroller Lateral & Arrastre Fluido",
+  "changelog": "⚡ v2.5.67: Nueva barra flotante de desplazamiento rápido estilo Lark/Aura (Canciones, Playlists, Carpetas y Álbumes) con burbuja A-Z/#N, y corrección del arrastre manual en playlists con desplazamiento continuo, auto-scroll y guardado diferido",
   "android": {
-    "version": "2.5.66",
-    "version_code": 316,
-    "apk_url": "https://github.com/SirDurand1708/UniversalMediaDownloader/releases/download/v2.5.66/OmniVault-v2.5.66-Android.apk",
+    "version": "2.5.67",
+    "version_code": 317,
+    "apk_url": "https://github.com/SirDurand1708/UniversalMediaDownloader/releases/download/v2.5.67/OmniVault-v2.5.67-Android.apk",
     "min_version_code": 201
   },
   "windows": {
-    "version": "2.5.66",
-    "version_code": 316,
-    "setup_url": "https://github.com/SirDurand1708/UniversalMediaDownloader/releases/download/v2.5.66/OmniVault-v2.5.66-Windows-x64-Setup.exe",
-    "portable_url": "https://github.com/SirDurand1708/UniversalMediaDownloader/releases/download/v2.5.66/OmniVault-v2.5.66-Windows-x64-Portable.zip"
+    "version": "2.5.67",
+    "version_code": 317,
+    "setup_url": "https://github.com/SirDurand1708/UniversalMediaDownloader/releases/download/v2.5.67/OmniVault-v2.5.67-Windows-x64-Setup.exe",
+    "portable_url": "https://github.com/SirDurand1708/UniversalMediaDownloader/releases/download/v2.5.67/OmniVault-v2.5.67-Windows-x64-Portable.zip"
   }
 }

@@ -169,6 +169,7 @@ fun PlaylistDetailScreen(
     val hapticFeedback = LocalHapticFeedback.current
     val density = LocalDensity.current
     val itemHeightPx = with(density) { 68.dp.toPx() }
+    var actualItemHeightPx by remember { mutableFloatStateOf(itemHeightPx) }
     val headerItemCount = 1
 
     var draggingIndex by remember { mutableIntStateOf(-1) }
@@ -181,20 +182,40 @@ fun PlaylistDetailScreen(
             .background(Color.Transparent)
     ) {
         val containerHeightPx = with(density) { maxHeight.toPx() }
+        val currentSongsSize by rememberUpdatedState(displayedSongs.size)
 
-        LaunchedEffect(draggingIndex, pointerViewportY) {
+        LaunchedEffect(draggingIndex >= 0) {
             if (draggingIndex >= 0 && currentSort == PlaylistSort.MANUAL) {
-                val threshold = 160f
-                val maxSpeed = 24f
+                val threshold = with(density) { 84.dp.toPx() }
+                val maxSpeed = with(density) { 14.dp.toPx() }
                 while (draggingIndex >= 0) {
                     var scrollDelta = 0f
                     if (pointerViewportY < threshold) {
-                        scrollDelta = -maxSpeed * ((threshold - pointerViewportY) / threshold)
+                        scrollDelta = -maxSpeed * ((threshold - pointerViewportY) / threshold).coerceIn(0f, 1f)
                     } else if (pointerViewportY > containerHeightPx - threshold) {
-                        scrollDelta = maxSpeed * ((pointerViewportY - (containerHeightPx - threshold)) / threshold)
+                        scrollDelta = maxSpeed * ((pointerViewportY - (containerHeightPx - threshold)) / threshold).coerceIn(0f, 1f)
                     }
                     if (scrollDelta != 0f) {
-                        listState.scrollBy(scrollDelta)
+                        val consumed = listState.scrollBy(scrollDelta)
+                        if (consumed != 0f) {
+                            draggingOffsetY += consumed
+                            var curIdx = draggingIndex
+                            val stepThreshold = actualItemHeightPx * 0.5f
+                            while (curIdx >= 0 && draggingOffsetY > stepThreshold && curIdx < currentSongsSize - 1) {
+                                onMoveSong?.invoke(curIdx, curIdx + 1)
+                                curIdx += 1
+                                draggingIndex = curIdx
+                                draggingOffsetY -= actualItemHeightPx
+                                hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            while (curIdx > 0 && draggingOffsetY < -stepThreshold) {
+                                onMoveSong?.invoke(curIdx, curIdx - 1)
+                                curIdx -= 1
+                                draggingIndex = curIdx
+                                draggingOffsetY += actualItemHeightPx
+                                hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                        }
                     }
                     withFrameNanos { }
                 }
@@ -478,6 +499,7 @@ fun PlaylistDetailScreen(
                 }
             }
 
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
@@ -709,7 +731,11 @@ fun PlaylistDetailScreen(
                         }
                     }
                 } else {
-                    itemsIndexed(displayedSongs, key = { index, song -> "${song.id}_$index" }) { index, song ->
+                    itemsIndexed(
+                        items = displayedSongs,
+                        key = { _, song -> song.id },
+                        contentType = { _, _ -> "playlist_song" }
+                    ) { index, song ->
                         val currentIndex by rememberUpdatedState(index)
                         val currentLastIndex by rememberUpdatedState(displayedSongs.lastIndex)
                         val isDragging = index == draggingIndex
@@ -726,6 +752,9 @@ fun PlaylistDetailScreen(
                                         val itemInfo = listState.layoutInfo.visibleItemsInfo.firstOrNull {
                                             it.index == startIdx + headerItemCount
                                         }
+                                        if (itemInfo != null && itemInfo.size > 0) {
+                                            actualItemHeightPx = itemInfo.size.toFloat()
+                                        }
                                         pointerViewportY = (itemInfo?.offset?.toFloat() ?: 0f) + startOffset.y
                                         hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                                     },
@@ -733,19 +762,21 @@ fun PlaylistDetailScreen(
                                         change.consume()
                                         draggingOffsetY += dragAmount.y
                                         pointerViewportY += dragAmount.y
-                                        val curIdx = draggingIndex
-                                        if (curIdx >= 0) {
-                                            if (draggingOffsetY > itemHeightPx * 0.65f && curIdx < currentLastIndex) {
-                                                onMoveSong?.invoke(curIdx, curIdx + 1)
-                                                draggingIndex = curIdx + 1
-                                                draggingOffsetY -= itemHeightPx
-                                                hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            } else if (draggingOffsetY < -itemHeightPx * 0.65f && curIdx > 0) {
-                                                onMoveSong?.invoke(curIdx, curIdx - 1)
-                                                draggingIndex = curIdx - 1
-                                                draggingOffsetY += itemHeightPx
-                                                hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            }
+                                        var curIdx = draggingIndex
+                                        val stepThreshold = actualItemHeightPx * 0.5f
+                                        while (curIdx >= 0 && draggingOffsetY > stepThreshold && curIdx < currentLastIndex) {
+                                            onMoveSong?.invoke(curIdx, curIdx + 1)
+                                            curIdx += 1
+                                            draggingIndex = curIdx
+                                            draggingOffsetY -= actualItemHeightPx
+                                            hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        while (curIdx > 0 && draggingOffsetY < -stepThreshold) {
+                                            onMoveSong?.invoke(curIdx, curIdx - 1)
+                                            curIdx -= 1
+                                            draggingIndex = curIdx
+                                            draggingOffsetY += actualItemHeightPx
+                                            hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         }
                                     },
                                     onDragEnd = {
@@ -882,6 +913,14 @@ fun PlaylistDetailScreen(
                         }
                     }
                 }
+            }
+            com.amurayada.music.ui.components.AuraFastScroller(
+                listState = listState,
+                totalItems = displayedSongs.size,
+                headerItemCount = headerItemCount,
+                enabled = draggingIndex < 0,
+                labelForIndex = { idx -> "#${idx + 1}" }
+            )
             }
         }
 

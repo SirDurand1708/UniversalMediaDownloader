@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -29,6 +30,7 @@ import coil.request.ImageRequest
 import coil.request.CachePolicy
 import com.amurayada.music.data.model.Album
 import com.amurayada.music.data.model.Song
+import com.amurayada.music.ui.components.AuraFastScroller
 import com.amurayada.music.ui.components.SongListItem
 import com.amurayada.music.ui.utils.extractDominantColor
 
@@ -165,10 +167,15 @@ fun AlbumDetailScreen(
                 )
             }
         ) { paddingValues ->
-        LazyColumn(
+        val listState = rememberLazyListState()
+        Box(
             modifier = modifier
                 .fillMaxSize()
-                .padding(paddingValues),
+                .padding(paddingValues)
+        ) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 180.dp)
         ) {
             // Album header
@@ -409,6 +416,13 @@ fun AlbumDetailScreen(
                     }
                 }
             }
+        }
+        AuraFastScroller(
+            listState = listState,
+            totalItems = songs.size,
+            headerItemCount = 2,
+            labelForIndex = { idx -> "#${idx + 1}" }
+        )
         }
     }
     }
