@@ -1,19 +1,19 @@
 {
-  "version": "2.5.69",
-  "version_code": 319,
+  "version": "2.5.70",
+  "version_code": 320,
   "release_date": "2026-12-18",
-  "title": "OmniVault v2.5.69 — Hardening Integral & Correcciones Goldfish",
-  "changelog": "🔥 v2.5.69: Cola sin crashes por duplicados, permisos 1003 seguros, ExoPlayer Main-thread en favoritos/widget, recuperación DSP y volumen unificado, cuota dataSync protegida, cancelación limpia en Room, UX mejorada en Videos/Búsqueda/VideoPlayer/LRC/FastScroller, i18n conectado y ProGuard optimizado",
+  "title": "OmniVault v2.5.70 — Instalador In-App Corregido",
+  "changelog": "📦 v2.5.70: Corrección del instalador interno de actualizaciones (APK descargado en cache/updates/ registrado en FileProvider)",
   "android": {
-    "version": "2.5.69",
-    "version_code": 319,
-    "apk_url": "https://github.com/SirDurand1708/UniversalMediaDownloader/releases/download/v2.5.69/OmniVault-v2.5.69-Android.apk",
+    "version": "2.5.70",
+    "version_code": 320,
+    "apk_url": "https://github.com/SirDurand1708/UniversalMediaDownloader/releases/download/v2.5.70/OmniVault-v2.5.70-Android.apk",
     "min_version_code": 201
   },
   "windows": {
-    "version": "2.5.69",
-    "version_code": 319,
-    "setup_url": "https://github.com/SirDurand1708/UniversalMediaDownloader/releases/download/v2.5.69/OmniVault-v2.5.69-Windows-x64-Setup.exe",
-    "portable_url": "https://github.com/SirDurand1708/UniversalMediaDownloader/releases/download/v2.5.69/OmniVault-v2.5.69-Windows-x64-Portable.zip"
+    "version": "2.5.70",
+    "version_code": 320,
+    "setup_url": "https://github.com/SirDurand1708/UniversalMediaDownloader/releases/download/v2.5.70/OmniVault-v2.5.70-Windows-x64-Setup.exe",
+    "portable_url": "https://github.com/SirDurand1708/UniversalMediaDownloader/releases/download/v2.5.70/OmniVault-v2.5.70-Windows-x64-Portable.zip"
   }
 }

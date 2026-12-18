@@ -162,7 +162,8 @@ class SettingsViewModel(
                         return@launch
                     }
                     val totalBytes = body.contentLength()
-                    val apkFile = File(cacheDir, "omnivault_update.apk")
+                    val updatesDir = File(cacheDir, "updates").apply { mkdirs() }
+                    val apkFile = File(updatesDir, "omnivault_update.apk")
                     if (apkFile.exists()) apkFile.delete()
 
                     body.byteStream().use { input ->

@@ -3,4 +3,5 @@
     <external-path name="external_files" path="." />
     <external-files-path name="external_app_files" path="." />
     <cache-path name="shared_images" path="images/" />
+    <cache-path name="apk_updates" path="updates/" />
 </paths>
