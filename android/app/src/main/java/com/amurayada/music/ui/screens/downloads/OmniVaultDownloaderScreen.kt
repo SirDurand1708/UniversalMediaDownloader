@@ -375,8 +375,13 @@ fun OmniVaultDownloaderScreen(
                                     }
                                 }
                             },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFD54F)),
-                            border = BorderStroke(1.dp, Color(0xFFFFB300).copy(alpha = 0.6f))
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = if (palette.isDark) Color(0xFFFFD54F) else Color(0xFF92400E)
+                            ),
+                            border = BorderStroke(
+                                1.dp,
+                                if (palette.isDark) Color(0xFFFFB300).copy(alpha = 0.6f) else Color(0xFFB45309).copy(alpha = 0.7f)
+                            )
                         ) {
                             Icon(Icons.Rounded.Shield, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))

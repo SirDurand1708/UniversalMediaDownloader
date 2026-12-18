@@ -17,19 +17,6 @@
 # Preserve line number information for crash logs
 -keepattributes SourceFile,LineNumberTable
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
-
-# Keep Coil classes
--keep class coil.** { *; }
-
-# Keep Media3 classes
--keep class androidx.media3.** { *; }
-
-# Keep DataStore classes
--keep class androidx.datastore.** { *; }
-
 # Keep model classes used with JSON serialization
 -keep class com.amurayada.music.data.model.** { *; }
 -keep class com.omnivault.media.model.** { *; }
@@ -57,17 +44,8 @@
 -keepattributes InnerClasses
 -keepattributes EnclosingMethod
 
-# Keep custom utils to prevent accidental stripping
--keep class com.amurayada.music.utils.** { *; }
-
 # Keep YouTube data, config, and enums (Fixes Filter Buttons)
 -keep class com.amurayada.music.data.youtube.** { *; }
-
-# Keep Repository implementations 
--keep class com.amurayada.music.data.repository.** { *; }
-
-# Keep ViewModel states and Enums (Fixes UI State in Release)
--keep class com.amurayada.music.ui.viewmodel.** { *; }
 
 # youtubedl-android (yt-dlp + FFmpeg + Aria2c + Commons Compress + Jackson)
 -keep class com.yausername.** { *; }
@@ -79,16 +57,12 @@
 -dontwarn com.fasterxml.jackson.**
 
 # Gson serialization models & TypeToken
--keep class com.google.gson.** { *; }
 -keep,allowobfuscation class * extends com.google.gson.reflect.TypeToken
 -keepclassmembers class * extends com.google.gson.reflect.TypeToken { *; }
 -keepclassmembers,allowobfuscation class * {
     @com.google.gson.annotations.SerializedName <fields>;
     @com.google.gson.annotations.Expose <fields>;
 }
--keep class com.omnivault.media.downloader.PlaylistEntryPreview { *; }
--keep class com.omnivault.media.downloader.UniversalMediaMetadata { *; }
--keep class com.amurayada.music.ui.viewmodel.VideoPlaylist { *; }
 -keep class com.amurayada.music.data.database.** { *; }
 
 # Security Crypto (EncryptedSharedPreferences) - Critical for Release builds
@@ -100,8 +74,6 @@
 -dontwarn org.joda.time.**
 -dontwarn javax.annotation.**
 
-# OkHttp (Network)
--keep class okhttp3.** { *; }
--keep interface okhttp3.** { *; }
+# OkHttp (Network) - consumer ProGuard rules already bundled with OkHttp
 -dontwarn okhttp3.**
 -dontwarn okio.**

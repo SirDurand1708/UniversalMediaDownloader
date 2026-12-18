@@ -146,12 +146,14 @@ object UpdateManager {
             return
         }
         updateScope.launch {
+            var apkFile: File? = null
             try {
                 val updateDir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "updates")
                 if (!updateDir.exists()) updateDir.mkdirs()
 
-                val apkFile = File(updateDir, "OmniVault-v$version.apk")
-                if (apkFile.exists()) apkFile.delete()
+                val targetFile = File(updateDir, "OmniVault-v$version.apk")
+                apkFile = targetFile
+                if (targetFile.exists()) targetFile.delete()
 
                 val request = Request.Builder()
                     .url(apkUrl)
@@ -165,51 +167,54 @@ object UpdateManager {
 
                     val body = response.body ?: throw Exception("Cuerpo de respuesta vacío")
                     val totalBytes = body.contentLength()
-                    val inputStream = body.byteStream()
-                    val outputStream = FileOutputStream(apkFile)
+                    body.byteStream().use { inputStream ->
+                        FileOutputStream(targetFile).use { outputStream ->
+                            val buffer = ByteArray(16384)
+                            var bytesRead: Int
+                            var totalRead = 0L
+                            var lastTime = System.currentTimeMillis()
+                            var lastBytes = 0L
 
-                    val buffer = ByteArray(16384)
-                    var bytesRead: Int
-                    var totalRead = 0L
-                    var lastTime = System.currentTimeMillis()
-                    var lastBytes = 0L
+                            while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                                outputStream.write(buffer, 0, bytesRead)
+                                totalRead += bytesRead
 
-                    while (inputStream.read(buffer).also { bytesRead = it } != -1) {
-                        outputStream.write(buffer, 0, bytesRead)
-                        totalRead += bytesRead
+                                val now = System.currentTimeMillis()
+                                val diff = now - lastTime
+                                if (diff >= 500) {
+                                    val speed = ((totalRead - lastBytes) * 1000.0) / diff
+                                    val speedText = String.format("%.1f MB/s", speed / (1024 * 1024))
+                                    val progress = if (totalBytes > 0) ((totalRead * 100) / totalBytes).toInt() else 0
 
-                        val now = System.currentTimeMillis()
-                        val diff = now - lastTime
-                        if (diff >= 500) {
-                            val speed = ((totalRead - lastBytes) * 1000.0) / diff
-                            val speedText = String.format("%.1f MB/s", speed / (1024 * 1024))
-                            val progress = if (totalBytes > 0) ((totalRead * 100) / totalBytes).toInt() else 0
-
-                            withContext(Dispatchers.Main) {
-                                onProgress?.invoke(progress, speedText)
-                                NotificationHelper.showUpdateProgressNotification(context, progress, speedText)
+                                    withContext(Dispatchers.Main) {
+                                        onProgress?.invoke(progress, speedText)
+                                        NotificationHelper.showUpdateProgressNotification(context, progress, speedText)
+                                    }
+                                    lastTime = now
+                                    lastBytes = totalRead
+                                }
                             }
-                            lastTime = now
-                            lastBytes = totalRead
+                            outputStream.flush()
                         }
                     }
-
-                    outputStream.flush()
-                    outputStream.close()
-                    inputStream.close()
                 }
 
                 withContext(Dispatchers.Main) {
-                    onComplete?.invoke(apkFile)
-                    installApk(context, apkFile)
+                    onComplete?.invoke(targetFile)
+                    installApk(context, targetFile)
                 }
 
             } catch (e: Exception) {
                 Log.e(TAG, "Error al descargar actualización", e)
+                try { apkFile?.delete() } catch (_: Exception) {}
                 withContext(Dispatchers.Main) {
                     onError?.invoke(e.message ?: "Error al descargar")
                 }
             } finally {
+                try {
+                    val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                    nm?.cancel(9002)
+                } catch (_: Exception) {}
                 isDownloading.set(false)
             }
         }

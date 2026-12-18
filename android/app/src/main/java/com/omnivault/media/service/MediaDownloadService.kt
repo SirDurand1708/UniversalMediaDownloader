@@ -205,8 +205,17 @@ class MediaDownloadService : Service() {
         return START_NOT_STICKY
     }
 
+    private var isInForeground = false
+
     private fun promoteToForeground(notification: android.app.Notification) {
         NotificationHelper.createNotificationChannels(this)
+        if (isInForeground) {
+            try {
+                val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+                nm?.notify(FOREGROUND_SERVICE_NOTIF_ID, notification)
+                return
+            } catch (_: Exception) {}
+        }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(
@@ -217,6 +226,7 @@ class MediaDownloadService : Service() {
             } else {
                 startForeground(FOREGROUND_SERVICE_NOTIF_ID, notification)
             }
+            isInForeground = true
         } catch (e: Exception) {
             android.util.Log.e("MediaDownloadService", "promoteToForeground error", e)
         }
@@ -239,6 +249,7 @@ class MediaDownloadService : Service() {
     }
 
     private fun stopForegroundAndSelf() {
+        isInForeground = false
         releaseWakeLockSafely()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE)

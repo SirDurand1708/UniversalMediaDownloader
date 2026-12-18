@@ -56,26 +56,24 @@ class ClipboardMonitorService : Service(), ClipboardManager.OnPrimaryClipChanged
     }
 
     private fun startForegroundServiceNotification() {
+        // En Android 10+ el sistema restringe lectura de portapapeles en segundo plano y
+        // en Android 15/16 dataSync comparte una cuota de 6h/24h con MediaDownloadService.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            stopSelf()
+            return
+        }
         NotificationHelper.createNotificationChannels(this)
 
         val notification = NotificationCompat.Builder(this, NotificationHelper.CHANNEL_DOWNLOADS_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("Aura Player Activo")
-            .setContentText("Supervisando enlaces copiados estilo Snaptube...")
+            .setContentText("Supervisando enlaces copiados...")
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .setOngoing(true)
             .build()
 
         try {
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                startForeground(
-                    FOREGROUND_NOTIFICATION_ID,
-                    notification,
-                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-                )
-            } else {
-                startForeground(FOREGROUND_NOTIFICATION_ID, notification)
-            }
+            startForeground(FOREGROUND_NOTIFICATION_ID, notification)
         } catch (e: Exception) {
             android.util.Log.e("ClipboardMonitor", "startForeground error", e)
             stopSelf()

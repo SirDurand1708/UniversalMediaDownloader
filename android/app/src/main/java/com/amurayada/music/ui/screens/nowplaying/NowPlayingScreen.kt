@@ -242,17 +242,43 @@ fun NowPlayingScreen(
         )
     }
     
+    val scope = rememberCoroutineScope()
     val lrcPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: android.net.Uri? ->
-        uri?.let {
-            try {
-                context.contentResolver.openInputStream(it)?.use { inputStream ->
-                    val content = java.io.BufferedReader(java.io.InputStreamReader(inputStream)).readText()
-                    onImportLrc(content)
+        uri?.let { pickedUri ->
+            scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                try {
+                    val maxBytes = 2 * 1024 * 1024
+                    val bytes = context.contentResolver.openInputStream(pickedUri)?.use { input ->
+                        val buffer = java.io.ByteArrayOutputStream()
+                        val chunk = ByteArray(8192)
+                        var total = 0
+                        var read: Int
+                        while (input.read(chunk).also { read = it } != -1) {
+                            total += read
+                            if (total > maxBytes) {
+                                throw IllegalArgumentException("El archivo de letras supera el límite de 2 MB")
+                            }
+                            buffer.write(chunk, 0, read)
+                        }
+                        buffer.toByteArray()
+                    }
+                    if (bytes != null) {
+                        val content = bytes.toString(Charsets.UTF_8)
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                            onImportLrc(content)
+                        }
+                    }
+                } catch (e: Exception) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        android.widget.Toast.makeText(
+                            context,
+                            e.localizedMessage ?: "No se pudo importar el archivo .lrc",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
-            } catch (e: Exception) {
-                // Handle error
             }
         }
     }
@@ -260,7 +286,6 @@ fun NowPlayingScreen(
     // Animation State
     val dismissOffsetY = remember { Animatable(0f) }
     val dismissScale = remember { Animatable(1f) }
-    val scope = rememberCoroutineScope()
     
     // Gesture State for horizontal swipes
     var horizontalDragOffset by remember { mutableStateOf(0f) }

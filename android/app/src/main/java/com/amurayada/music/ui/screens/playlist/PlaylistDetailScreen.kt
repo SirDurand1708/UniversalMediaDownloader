@@ -560,7 +560,7 @@ fun PlaylistDetailScreen(
                                 overflow = TextOverflow.Ellipsis,
                                 textAlign = TextAlign.Center
                             )
-                            if (onRenamePlaylist != null) {
+                            if (!isReadOnly && onRenamePlaylist != null) {
                                 Spacer(Modifier.width(6.dp))
                                 IconButton(
                                     onClick = {

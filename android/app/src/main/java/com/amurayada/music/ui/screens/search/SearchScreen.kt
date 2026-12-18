@@ -129,7 +129,14 @@ fun SearchScreen(
         }
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-            if (isLoading && songs.isEmpty() && albums.isEmpty() && artists.isEmpty() && playlists.isEmpty() && searchQuery.isNotEmpty()) {
+            val hasResultsForFilter = when (selectedFilter) {
+                SearchFilter.ALL -> songs.isNotEmpty() || albums.isNotEmpty() || artists.isNotEmpty() || playlists.isNotEmpty()
+                SearchFilter.SONGS -> songs.isNotEmpty()
+                SearchFilter.ARTISTS -> artists.isNotEmpty()
+                SearchFilter.ALBUMS -> albums.isNotEmpty()
+                SearchFilter.PLAYLISTS -> playlists.isNotEmpty()
+            }
+            if (isLoading && !hasResultsForFilter && searchQuery.isNotEmpty()) {
                  Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                      Column(horizontalAlignment = Alignment.CenterHorizontally) {
                          CircularProgressIndicator(color = palette.accent)
@@ -137,7 +144,7 @@ fun SearchScreen(
                          Text("Buscando...", style = MaterialTheme.typography.bodyLarge, color = palette.textPrimary)
                      }
                  }
-            } else if (searchQuery.isNotEmpty() && !isLoading && songs.isEmpty() && albums.isEmpty() && artists.isEmpty() && playlists.isEmpty()) {
+            } else if (searchQuery.isNotEmpty() && !isLoading && !hasResultsForFilter) {
                 Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(

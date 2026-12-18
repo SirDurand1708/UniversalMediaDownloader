@@ -22,8 +22,8 @@ android {
         applicationId = "com.omnivault.media"
         minSdk = 24
         targetSdk = 36
-        versionCode = 318
-        versionName = "2.5.68"
+        versionCode = 319
+        versionName = "2.5.69"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "YT_INNERTUBE_KEY", "\"AIzaSyAO_FJ2SlqAE4An4Ek78YsFubnuhRlzQ\"")
@@ -50,9 +50,15 @@ android {
         if (officialKeystore.exists()) {
             create("release") {
                 storeFile = officialKeystore
-                storePassword = "android"
-                keyAlias = "androiddebugkey"
-                keyPassword = "android"
+                storePassword = System.getenv("RELEASE_STORE_PASSWORD")
+                    ?: localProperties.getProperty("RELEASE_STORE_PASSWORD")
+                    ?: "android"
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+                    ?: localProperties.getProperty("RELEASE_KEY_ALIAS")
+                    ?: "androiddebugkey"
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+                    ?: localProperties.getProperty("RELEASE_KEY_PASSWORD")
+                    ?: "android"
             }
         } else if (!releaseStoreFile.isNullOrEmpty() && file(releaseStoreFile).exists()) {
             create("release") {
@@ -115,7 +121,6 @@ dependencies {
     
     // Glance for Widgets
     implementation("androidx.glance:glance-appwidget:1.0.0")
-    implementation("androidx.glance:glance-material3:1.0.0")
     
     // Navigation
     implementation("androidx.navigation:navigation-compose:2.7.6")
@@ -128,9 +133,6 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.2.0")
     implementation("androidx.media3:media3-session:1.2.0")
     implementation("androidx.media3:media3-ui:1.2.0")
-    
-    // Media (Legacy support for MediaStyle notification)
-    implementation("androidx.media:media:1.7.0")
     
     // Coil for image loading
     implementation("io.coil-kt:coil-compose:2.5.0")
@@ -149,9 +151,6 @@ dependencies {
     
     // JAudioTagger for audio metadata editing
     implementation("net.jthink:jaudiotagger:3.0.1")
-    
-    // ProfileInstaller for baseline profiles
-    implementation("androidx.profileinstaller:profileinstaller:1.3.1")
 
     // SimpMusic Architecture & Elite Downloader Stack (yt-dlp + FFmpeg + Aria2c)
     implementation(libs.newpipe.extractor)

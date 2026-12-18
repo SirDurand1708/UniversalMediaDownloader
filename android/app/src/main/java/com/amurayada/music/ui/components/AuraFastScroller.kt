@@ -54,6 +54,7 @@ fun AuraFastScroller(
     var isDragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(0f) }
     var isVisible by remember { mutableStateOf(false) }
+    var scrollJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
     val thumbHeightDp = 46.dp
     val thumbHeightPx = with(density) { thumbHeightDp.toPx() }
@@ -76,7 +77,7 @@ fun AuraFastScroller(
         derivedStateOf {
             val layoutInfo = listState.layoutInfo
             val visibleCount = layoutInfo.visibleItemsInfo.size
-            val maxFirstIndex = (totalItems + headerItemCount - visibleCount.coerceAtLeast(1)).coerceAtLeast(1)
+            val maxFirstIndex = (totalItems - visibleCount.coerceAtLeast(1)).coerceAtLeast(1)
             val raw = (listState.firstVisibleItemIndex - headerItemCount).coerceAtLeast(0)
             (raw.toFloat() / maxFirstIndex.toFloat()).coerceIn(0f, 1f)
         }
@@ -152,7 +153,8 @@ fun AuraFastScroller(
                                     dragFraction = next
                                     val target = (next * (totalItems - 1)).roundToInt()
                                         .coerceIn(0, (totalItems - 1).coerceAtLeast(0))
-                                    scope.launch {
+                                    scrollJob?.cancel()
+                                    scrollJob = scope.launch {
                                         listState.scrollToItem(target + headerItemCount)
                                     }
                                 },

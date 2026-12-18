@@ -555,6 +555,23 @@ fun VideosScreen(
                 CircularProgressIndicator(color = VideoNeonCyan)
             }
         } else if (videos.isEmpty()) {
+            val missingVideoPermission = remember(context) {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    val hasVideo = androidx.core.content.ContextCompat.checkSelfPermission(
+                        context,
+                        android.Manifest.permission.READ_MEDIA_VIDEO
+                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    val hasPartial = if (android.os.Build.VERSION.SDK_INT >= 34) {
+                        androidx.core.content.ContextCompat.checkSelfPermission(
+                            context,
+                            android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+                        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    } else false
+                    !hasVideo && !hasPartial
+                } else {
+                    false
+                }
+            }
             Box(
                 Modifier
                     .fillMaxSize()
@@ -570,10 +587,30 @@ fun VideosScreen(
                     )
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        text = if (searchQuery.isNotEmpty()) "No se encontraron videos" else "No hay videos registrados",
+                        text = when {
+                            missingVideoPermission -> "Permiso de videos no concedido"
+                            searchQuery.isNotEmpty() -> "No se encontraron videos"
+                            else -> "No hay videos registrados"
+                        },
                         style = MaterialTheme.typography.titleMedium,
                         color = VideoTextSecondary
                     )
+                    if (missingVideoPermission) {
+                        Spacer(Modifier.height(12.dp))
+                        Button(
+                            onClick = {
+                                try {
+                                    val intent = android.content.Intent(
+                                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        android.net.Uri.fromParts("package", context.packageName, null)
+                                    )
+                                    context.startActivity(intent)
+                                } catch (_: Exception) {}
+                            }
+                        ) {
+                            Text("Abrir ajustes")
+                        }
+                    }
                 }
             }
         } else {

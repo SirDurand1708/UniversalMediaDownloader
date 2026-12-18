@@ -425,7 +425,7 @@ class PlaybackViewModel(
             } catch (e: Exception) {
                 Log.e("PlaybackViewModel", "Failed to initialize MediaController", e)
             }
-        }, MoreExecutors.directExecutor())
+        }, androidx.core.content.ContextCompat.getMainExecutor(getApplication()))
     }
 
 
@@ -766,14 +766,26 @@ class PlaybackViewModel(
     fun playNext(song: Song) {
         viewModelScope.launch {
             val controller = mediaController
-            val currentIdx = controller?.currentMediaItemIndex ?: -1
+            var currentIdx = controller?.currentMediaItemIndex ?: -1
             val newQueue = queue.toMutableList()
+            val existingIdx = newQueue.indexOfFirst { it.id == song.id }
+            if (existingIdx != -1) {
+                if (existingIdx == currentIdx) return@launch
+                newQueue.removeAt(existingIdx)
+                controller?.let {
+                    if (existingIdx in 0 until it.mediaItemCount) {
+                        it.removeMediaItem(existingIdx)
+                    }
+                }
+                if (existingIdx < currentIdx) currentIdx -= 1
+            }
             val nextIdx = if (currentIdx >= 0) currentIdx + 1 else newQueue.size
-            newQueue.add(nextIdx.coerceAtMost(newQueue.size), song)
+            val clampedIdx = nextIdx.coerceIn(0, newQueue.size)
+            newQueue.add(clampedIdx, song)
             queue = newQueue
             controller?.let {
                 val mediaItem = createMediaItem(song)
-                it.addMediaItem(nextIdx.coerceAtMost(it.mediaItemCount), mediaItem)
+                it.addMediaItem(clampedIdx.coerceAtMost(it.mediaItemCount), mediaItem)
             }
             saveQueue()
         }
@@ -784,12 +796,24 @@ class PlaybackViewModel(
      */
     fun addToQueue(song: Song) {
         viewModelScope.launch {
+            val controller = mediaController
+            val currentIdx = controller?.currentMediaItemIndex ?: -1
             val newQueue = queue.toMutableList()
+            val existingIdx = newQueue.indexOfFirst { it.id == song.id }
+            if (existingIdx != -1) {
+                if (existingIdx == currentIdx) return@launch
+                newQueue.removeAt(existingIdx)
+                controller?.let {
+                    if (existingIdx in 0 until it.mediaItemCount) {
+                        it.removeMediaItem(existingIdx)
+                    }
+                }
+            }
             newQueue.add(song)
             queue = newQueue
-            mediaController?.let { controller ->
+            controller?.let {
                 val mediaItem = createMediaItem(song)
-                controller.addMediaItem(mediaItem)
+                it.addMediaItem(mediaItem)
             }
             saveQueue()
         }
@@ -899,6 +923,9 @@ class PlaybackViewModel(
                     playSong(newQueue[nextIndex], newQueue, openPlayer = false)
                 } else {
                     mediaController?.stop()
+                    mediaController?.clearMediaItems()
+                    currentSong = null
+                    saveQueue()
                 }
             } else {
                 mediaController?.removeMediaItem(index)
@@ -1211,7 +1238,7 @@ class PlaybackViewModel(
                 if (!isAutoLoad) {
                     userWantsVideo = true // El usuario solicitó explícitamente el video
                 }
-                if (!userWantsVideo) return@launch
+                if (!userWantsVideo || currentSong?.id != song.id) return@launch
                 videoState = VideoState.CHECKING
                 
                    Log.d("PlaybackViewModel", "URL de video localizada. Reemplazando MediaItem en Media3.")

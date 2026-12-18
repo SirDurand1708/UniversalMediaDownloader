@@ -80,13 +80,29 @@ class SongArtFetcher(
 
         val fallback = data.fallbackUri ?: return null
         return try {
-            val bytes = context.contentResolver.openInputStream(fallback)?.use { it.readBytes() }
+            val scheme = fallback.scheme?.lowercase()
+            val (bytes, sourceType) = if (scheme == "http" || scheme == "https") {
+                val conn = java.net.URL(fallback.toString()).openConnection() as java.net.HttpURLConnection
+                conn.connectTimeout = 5000
+                conn.readTimeout = 5000
+                val downloaded = try {
+                    if (conn.responseCode in 200..299) {
+                        conn.inputStream.use { it.readBytes() }
+                    } else null
+                } finally {
+                    conn.disconnect()
+                }
+                downloaded to DataSource.NETWORK
+            } else {
+                val localBytes = context.contentResolver.openInputStream(fallback)?.use { it.readBytes() }
+                localBytes to DataSource.DISK
+            }
             if (bytes != null && bytes.isNotEmpty()) {
                 val downsampled = downsampleIfNeeded(bytes)
                 SourceResult(
                     source = ImageSource(Buffer().write(downsampled), context),
-                    mimeType = context.contentResolver.getType(fallback) ?: "image/jpeg",
-                    dataSource = DataSource.DISK
+                    mimeType = if (sourceType == DataSource.NETWORK) "image/jpeg" else (context.contentResolver.getType(fallback) ?: "image/jpeg"),
+                    dataSource = sourceType
                 )
             } else {
                 null

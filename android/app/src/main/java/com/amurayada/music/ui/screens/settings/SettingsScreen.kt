@@ -54,22 +54,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-// Predefined colors for the picker
-private val PredefinedColors = listOf(
-    Color(0xFF6200EE), // Purple
-    Color(0xFF3700B3), // Dark Purple
-    Color(0xFF03DAC5), // Teal
-    Color(0xFFBB86FC), // Light Purple
-    Color(0xFFCF6679), // Red
-    Color(0xFFE91E63), // Pink
-    Color(0xFFFF5722), // Orange
-    Color(0xFFFFC107), // Amber
-    Color(0xFF4CAF50), // Green
-    Color(0xFF2196F3), // Blue
-    Color(0xFF3F51B5), // Indigo
-    Color(0xFF000000)  // Black
-)
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
@@ -461,7 +445,7 @@ fun SettingsScreen(
                 val filterShortAudio by settingsViewModel.filterShortAudio.collectAsState()
                 SettingsSection(title = "Biblioteca", icon = Icons.Rounded.LibraryMusic) {
                     SettingsToggleItem(
-                        title = "Ocultar audios cortos (< 30s)",
+                        title = "Ocultar audios cortos (< 15s)",
                         subtitle = "Filtra notas de voz de WhatsApp y efectos de sonido",
                         icon = Icons.Rounded.FilterAlt,
                         checked = filterShortAudio,

@@ -312,6 +312,12 @@ class LibraryViewModel(
         _permissionEvent.value = null
     }
 
+    fun clearPendingPermissionActions() {
+        pendingTagEdit = null
+        pendingDeleteSong = null
+        pendingDeleteCallback = null
+    }
+
     private var pendingDeleteSong: Song? = null
     private var pendingDeleteCallback: (() -> Unit)? = null
 

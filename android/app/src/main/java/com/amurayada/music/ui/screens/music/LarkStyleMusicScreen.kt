@@ -73,12 +73,12 @@ internal val MusicCardActive @Composable get() = com.amurayada.music.ui.theme.Lo
 internal val MusicBorder @Composable get() = com.amurayada.music.ui.theme.LocalAuraPalette.current.border
 internal val MusicTextPrimary @Composable get() = com.amurayada.music.ui.theme.LocalAuraPalette.current.textPrimary
 
-enum class LarkCategory(val label: String) {
-    CANCIONES("Canciones"),
-    PLAYLISTS("Playlists"),
-    CARPETAS("Carpetas"),
-    ALBUMES("Álbumes"),
-    ARTISTAS("Artistas")
+enum class LarkCategory(@androidx.annotation.StringRes val labelRes: Int) {
+    CANCIONES(com.amurayada.music.R.string.tab_songs),
+    PLAYLISTS(com.amurayada.music.R.string.tab_playlists),
+    CARPETAS(com.amurayada.music.R.string.tab_folders),
+    ALBUMES(com.amurayada.music.R.string.tab_albums),
+    ARTISTAS(com.amurayada.music.R.string.tab_artists)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -95,6 +95,7 @@ fun LarkStyleMusicScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val currentSong = playbackViewModel.currentSong
     val isPlaying = playbackViewModel.isPlaying
 
@@ -425,7 +426,7 @@ fun LarkStyleMusicScreen(
                     )
                 ) {
                     Text(
-                        text = category.label,
+                        text = androidx.compose.ui.res.stringResource(category.labelRes),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         color = if (selected) MusicOnAccent else MusicTextPrimary.copy(alpha = 0.85f),
@@ -511,23 +512,30 @@ fun LarkStyleMusicScreen(
                         if (song.path.startsWith("content://")) {
                             Toast.makeText(context, "Usa 'Estandarizar nombres' en Ajustes para archivos MediaStore", Toast.LENGTH_SHORT).show()
                         } else {
-                            val f = File(song.path)
-                            if (f.exists()) {
-                                val clean = FilenameStandardizer.standardizeTitle(f.nameWithoutExtension)
-                                if (clean != f.nameWithoutExtension) {
-                                    val target = File(f.parentFile, "$clean.${f.extension}")
-                                    if (f.renameTo(target)) {
-                                        MediaScannerConnection.scanFile(context, arrayOf(f.absolutePath, target.absolutePath), null, null)
-                                        libraryViewModel.loadLibrary()
-                                        Toast.makeText(context, "Nombre estandarizado: $clean", Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        Toast.makeText(context, "No se pudo renombrar el archivo", Toast.LENGTH_SHORT).show()
-                                    }
+                            scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                val f = File(song.path)
+                                val message = if (!f.exists()) {
+                                    "Archivo no encontrado"
                                 } else {
-                                    Toast.makeText(context, "El nombre ya está estandarizado", Toast.LENGTH_SHORT).show()
+                                    val clean = FilenameStandardizer.standardizeTitle(f.nameWithoutExtension)
+                                    if (clean == f.nameWithoutExtension) {
+                                        "El nombre ya está estandarizado"
+                                    } else {
+                                        val target = File(f.parentFile, "$clean.${f.extension}")
+                                        if (target.exists() && target.absolutePath != f.absolutePath) {
+                                            "Ya existe un archivo llamado $clean.${f.extension}"
+                                        } else if (f.renameTo(target)) {
+                                            MediaScannerConnection.scanFile(context, arrayOf(f.absolutePath, target.absolutePath), null, null)
+                                            libraryViewModel.loadLibrary()
+                                            "Nombre estandarizado: $clean"
+                                        } else {
+                                            "No se pudo renombrar el archivo"
+                                        }
+                                    }
                                 }
-                            } else {
-                                Toast.makeText(context, "Archivo no encontrado", Toast.LENGTH_SHORT).show()
+                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                                }
                             }
                         }
                     },

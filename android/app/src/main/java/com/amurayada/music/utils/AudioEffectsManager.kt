@@ -148,9 +148,9 @@ object AudioEffectsManager {
 
     fun setEnabled(enabled: Boolean, context: Context) {
         _isEnabled.value = enabled
-        equalizer?.enabled = enabled
-        bassBoost?.enabled = enabled
-        virtualizer?.enabled = enabled
+        try { equalizer?.enabled = enabled } catch (_: Exception) {}
+        try { bassBoost?.enabled = enabled } catch (_: Exception) {}
+        try { virtualizer?.enabled = enabled } catch (_: Exception) {}
         
         context.getSharedPreferences("equalizer_prefs", Context.MODE_PRIVATE)
             .edit().putBoolean("enabled", enabled).apply()

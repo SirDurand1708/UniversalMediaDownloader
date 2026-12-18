@@ -92,6 +92,18 @@ fun VideoPlayerScreen(
     }
 
     var playerError by remember { mutableStateOf<String?>(null) }
+    var isBuffering by remember { mutableStateOf(true) }
+
+    androidx.activity.compose.BackHandler(enabled = isLocked) {
+        showUnlockOverlay = true
+    }
+
+    fun parseVideoUri(raw: String): Uri =
+        if (raw.startsWith("http://") || raw.startsWith("https://") || raw.startsWith("content://") || raw.startsWith("file://")) {
+            Uri.parse(raw)
+        } else {
+            Uri.fromFile(File(raw))
+        }
 
     val exoPlayer = remember {
         val audioAttributes = androidx.media3.common.AudioAttributes.Builder()
@@ -102,12 +114,7 @@ fun VideoPlayerScreen(
         ExoPlayer.Builder(context)
             .setAudioAttributes(audioAttributes, true)
             .build().apply {
-                val uri = if (activePath.startsWith("http://") || activePath.startsWith("https://") || activePath.startsWith("content://")) {
-                    Uri.parse(activePath)
-                } else {
-                    Uri.fromFile(File(activePath))
-                }
-                setMediaItem(MediaItem.fromUri(uri))
+                setMediaItem(MediaItem.fromUri(parseVideoUri(activePath)))
                 prepare()
                 playWhenReady = true
             }
@@ -115,11 +122,7 @@ fun VideoPlayerScreen(
 
     LaunchedEffect(activePath) {
         playerError = null
-        val targetUri = if (activePath.startsWith("http://") || activePath.startsWith("https://") || activePath.startsWith("content://")) {
-            Uri.parse(activePath)
-        } else {
-            Uri.fromFile(File(activePath))
-        }
+        val targetUri = parseVideoUri(activePath)
         val currentUri = exoPlayer.currentMediaItem?.localConfiguration?.uri
         if (currentUri != targetUri) {
             exoPlayer.setMediaItem(MediaItem.fromUri(targetUri))
@@ -133,14 +136,10 @@ fun VideoPlayerScreen(
         val item = queue.getOrNull(targetIndex)
         if (item != null) {
             playerError = null
+            isBuffering = true
             activeIndex = targetIndex
             val nextPath = item.localFilePath ?: item.url
-            val uri = if (nextPath.startsWith("http://") || nextPath.startsWith("https://") || nextPath.startsWith("content://")) {
-                Uri.parse(nextPath)
-            } else {
-                Uri.fromFile(File(nextPath))
-            }
-            exoPlayer.setMediaItem(MediaItem.fromUri(uri))
+            exoPlayer.setMediaItem(MediaItem.fromUri(parseVideoUri(nextPath)))
             exoPlayer.prepare()
             exoPlayer.playWhenReady = true
             currentPosition = 0L
@@ -154,6 +153,7 @@ fun VideoPlayerScreen(
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
+                isBuffering = playbackState == Player.STATE_BUFFERING
                 if (playbackState == Player.STATE_READY) {
                     playerError = null
                     duration = exoPlayer.duration.coerceAtLeast(0L)
@@ -163,6 +163,7 @@ fun VideoPlayerScreen(
             }
 
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                isBuffering = false
                 playerError = error.localizedMessage?.takeIf { it.isNotBlank() }
                     ?: "No se pudo reproducir este video"
             }
@@ -601,6 +602,15 @@ fun VideoPlayerScreen(
                 Icon(Icons.Rounded.LockOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Desbloquear")
+            }
+        }
+
+        if (isBuffering && playerError == null) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = Color.White)
             }
         }
 

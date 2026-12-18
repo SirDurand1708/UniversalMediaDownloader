@@ -208,7 +208,12 @@ fun MusicPlayerApp(
         onDismissWarning90 = { showWarning90 = false }
     )
     
-    val bottomNavItems = remember(navBackStackEntry) {
+    val navDownloadsLabel = androidx.compose.ui.res.stringResource(com.amurayada.music.R.string.nav_downloads)
+    val navMusicLabel = androidx.compose.ui.res.stringResource(com.amurayada.music.R.string.nav_music)
+    val navVideosLabel = androidx.compose.ui.res.stringResource(com.amurayada.music.R.string.nav_videos)
+    val navSettingsLabel = androidx.compose.ui.res.stringResource(com.amurayada.music.R.string.nav_settings)
+
+    val bottomNavItems = remember(navBackStackEntry, navDownloadsLabel, navMusicLabel, navVideosLabel, navSettingsLabel) {
         val currentArgs = navBackStackEntry?.arguments
         val fromSource = currentArgs?.getString("from")
         val currentRoute = navBackStackEntry?.destination?.route
@@ -216,14 +221,14 @@ fun MusicPlayerApp(
         listOf(
             BottomNavItem(
                 route = Screen.Downloads.route,
-                title = "Descargas",
+                title = navDownloadsLabel,
                 selectedIcon = { Icon(Icons.Filled.CloudDownload, contentDescription = null) },
                 unselectedIcon = { Icon(Icons.Outlined.CloudDownload, contentDescription = null) },
                 isSelected = currentRoute == Screen.Downloads.route || (fromSource == Screen.Downloads.route)
             ),
             BottomNavItem(
                 route = Screen.Home.route,
-                title = "Música",
+                title = navMusicLabel,
                 selectedIcon = { Icon(Icons.Filled.MusicNote, contentDescription = null) },
                 unselectedIcon = { Icon(Icons.Outlined.MusicNote, contentDescription = null) },
                 isSelected = currentRoute in listOf(
@@ -236,14 +241,14 @@ fun MusicPlayerApp(
             ),
             BottomNavItem(
                 route = Screen.Videos.route,
-                title = "Videos",
+                title = navVideosLabel,
                 selectedIcon = { Icon(Icons.Filled.VideoLibrary, contentDescription = null) },
                 unselectedIcon = { Icon(Icons.Outlined.VideoLibrary, contentDescription = null) },
                 isSelected = currentRoute == Screen.Videos.route || (fromSource == Screen.Videos.route)
             ),
             BottomNavItem(
                 route = Screen.Settings.route,
-                title = "Ajustes",
+                title = navSettingsLabel,
                 selectedIcon = { Icon(Icons.Filled.Settings, contentDescription = null) },
                 unselectedIcon = { Icon(Icons.Outlined.Settings, contentDescription = null) },
                 isSelected = currentRoute == Screen.Settings.route || currentRoute == Screen.Equalizer.route

@@ -67,11 +67,6 @@ class MusicPlaybackService : MediaLibraryService() {
     // Esto se logra no llamando a stopForeground en Pause, solo en Stop explícito.
     private val CHANNEL_ID = "music_playback_channel"
     
-    // Variables de gestión manual de AudioFocus (Legacy/Fallback)
-    private lateinit var audioManager: android.media.AudioManager
-    private var audioFocusRequest: android.media.AudioFocusRequest? = null
-    private var wasPlayingBeforeFocusLoss = false // Bandera de estado previo
-    
     // GUARDIA DE TIMEOUT DE REPRODUCCIÓN: Previene bucles infinitos de "Buffering"
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var widgetUpdateJob: Job? = null
@@ -83,45 +78,6 @@ class MusicPlaybackService : MediaLibraryService() {
 
     private val mediaRepository by lazy {
         com.amurayada.music.data.repository.MediaRepository(this)
-    }
-
-    /**
-     * Listener para cambios de foco de audio.
-     * Gestiona interrupciones por llamadas, otras apps de música o asistentes de voz.
-     */
-    private val audioFocusChangeListener = android.media.AudioManager.OnAudioFocusChangeListener { focusChange ->
-        when (focusChange) {
-            android.media.AudioManager.AUDIOFOCUS_GAIN -> {
-                // Recuperamos el foco total: Restauramos el volumen configurado y replay si corresponde
-                if (wasPlayingBeforeFocusLoss && !player.isPlaying && player.playbackState == Player.STATE_READY) {
-                    player.play()
-                }
-                val targetVol = com.amurayada.music.utils.AudioEffectsManager.volumeBoost.value
-                    .coerceIn(0, 100) / 100f
-                player.volume = targetVol
-            }
-            android.media.AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
-                 // Pérdida temporal (ej. notificación o llamada corta): Pausamos pero MANTENEMOS el servicio vivo
-                if (player.isPlaying) {
-                     wasPlayingBeforeFocusLoss = true
-                     player.pause()
-                } else {
-                     wasPlayingBeforeFocusLoss = false
-                }
-            }
-            android.media.AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
-                player.volume = 0.2f // Ducking: Bajamos volumen sin pausar (ej. indicaciones GPS)
-            }
-            android.media.AudioManager.AUDIOFOCUS_LOSS -> {
-                // Pérdida permanente (otra app de música inició):
-                // PAUSAMOS por cortesía, pero NO DETENEMOS EL SERVICIO (Requisito de usuario)
-                if (player.isPlaying) {
-                     wasPlayingBeforeFocusLoss = false // Generalmente no reanudamos auto tras pérdida permanente
-                     player.pause()
-                }
-                // No abandonamos el foco explícitamente aquí para mantener viva la sesión
-            }
-        }
     }
 
     override fun onCreate() {
@@ -255,8 +211,10 @@ class MusicPlaybackService : MediaLibraryService() {
                 android.util.Log.e("MusicPlaybackService", "   - ID Media: ${player.currentMediaItem?.mediaId}")
                 android.util.Log.e("MusicPlaybackService", "   - URI: ${player.currentMediaItem?.localConfiguration?.uri}")
                 
-                 android.os.Handler(android.os.Looper.getMainLooper()).post {
-                     recreatePlayerPreservingSession()
+                mainHandler.post {
+                    if (!isServiceDestroyed) {
+                        recreatePlayerPreservingSession()
+                    }
                 }
             }
 
@@ -663,6 +621,11 @@ class MusicPlaybackService : MediaLibraryService() {
     private fun toggleFavorite() {
         val mediaItem = player.currentMediaItem ?: return
         val songId = mediaItem.mediaId.toLongOrNull() ?: return
+        val currentDuration = player.duration.coerceAtLeast(0L)
+        val resolvedPath = mediaItem.requestMetadata.mediaUri?.toString()
+            ?: mediaItem.localConfiguration?.uri?.toString()
+            ?: ""
+        val metadata = mediaItem.mediaMetadata
         
         // Move to IO thread using lifecycle-bound serviceScope
         serviceScope.launch(Dispatchers.IO) {
@@ -687,14 +650,13 @@ class MusicPlaybackService : MediaLibraryService() {
                 favoritesList.removeAt(existingIndex)
             } else {
                 // Add
-                val metadata = mediaItem.mediaMetadata
                 val songJson = JSONObject().apply {
                     put("id", songId)
                     put("title", metadata.title?.toString() ?: "Unknown")
                     put("artist", metadata.artist?.toString() ?: "Unknown")
                     put("album", metadata.albumTitle?.toString() ?: "Unknown")
-                    put("duration", player.duration)
-                    put("path", "") 
+                    put("duration", currentDuration)
+                    put("path", resolvedPath)
                     put("albumArtUri", metadata.artworkUri?.toString() ?: "")
                     put("dateAdded", System.currentTimeMillis())
                     put("albumId", 0L)
@@ -707,8 +669,12 @@ class MusicPlaybackService : MediaLibraryService() {
             favoritesList.take(100).forEach { newJsonArray.put(it) }
             prefs.edit().putString("favorites", newJsonArray.toString()).apply()
             
-            // Update widget UI
-            updateWidget()
+            // Update widget UI on Main Thread
+            withContext(Dispatchers.Main) {
+                if (!isServiceDestroyed) {
+                    updateWidget()
+                }
+            }
         }
     }
 
@@ -967,6 +933,7 @@ class MusicPlaybackService : MediaLibraryService() {
         
         // 3. Engendrar Nuevo Reproductor
         player = buildNewPlayer()
+        com.amurayada.music.utils.AudioEffectsManager.audioSessionId = player.audioSessionId
         
         // 4. Re-aplicar Listeners & Wrapper
         player.addListener(object : Player.Listener {
@@ -975,12 +942,6 @@ class MusicPlaybackService : MediaLibraryService() {
             }
             
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                try {
-                    val restartIntent = Intent(applicationContext, MusicPlaybackService::class.java)
-                    startService(restartIntent)
-                } catch (e: Exception) {
-                    android.util.Log.w("MusicPlaybackService", "startService renovacion no permitida por SO en background: ${e.message}")
-                }
                 updateWidget()
                 startSmoothCrossfadeRamp()
             }
@@ -1048,10 +1009,10 @@ class MusicPlaybackService : MediaLibraryService() {
             }
         })
 
-        // 5. Re-envolver con "Truco SimpMusic" (Versión Base)
+        // 5. Re-envolver con ForwardingPlayer seguro (setArtworkData <= 512 KB)
         val forwardingPlayer = object : androidx.media3.common.ForwardingPlayer(player) {
             private var lastArtworkUri: String? = null
-            private var localArtworkFile: java.io.File? = null
+            private var artworkData: ByteArray? = null
 
             override fun getMediaMetadata(): androidx.media3.common.MediaMetadata {
                 val metadata = super.getMediaMetadata()
@@ -1060,30 +1021,19 @@ class MusicPlaybackService : MediaLibraryService() {
                 if (artworkUri != null && artworkUri.startsWith("http")) {
                     if (artworkUri != lastArtworkUri) {
                         lastArtworkUri = artworkUri
-                        localArtworkFile = null
+                        artworkData = null
                         serviceScope.launch(Dispatchers.IO) {
                             try {
                                 val bitmap = downloadBitmap(artworkUri)
                                 if (bitmap != null) {
-                                    // Limpieza Segura (Resurrección): Solo borra archivos mayores a 600s
-                                    val currentTime = System.currentTimeMillis()
-                                    cacheDir.listFiles { _, name -> name.startsWith("notif_cover_") }?.forEach { file ->
-                                        try {
-                                            val timestamp = file.name.substringAfter("notif_cover_").substringBefore(".").toLongOrNull()
-                                            if (timestamp != null && (currentTime - timestamp) > 600_000) {
-                                                file.delete()
-                                            }
-                                        } catch (_: Exception) {}
-                                    }
-                                    
-                                    val fileName = "notif_cover_${System.currentTimeMillis()}.jpg"
-                                    val file = java.io.File(cacheDir, fileName)
-                                    java.io.FileOutputStream(file).use { out ->
-                                        bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out)
-                                    }
-                                    localArtworkFile = file
-                                    withContext(Dispatchers.Main) {
-                                        mediaSession?.setCustomLayout(emptyList())
+                                    val stream = java.io.ByteArrayOutputStream()
+                                    bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, stream)
+                                    val bytes = stream.toByteArray()
+                                    if (bytes.size <= 512 * 1024) {
+                                        artworkData = bytes
+                                        withContext(Dispatchers.Main) {
+                                            mediaSession?.setCustomLayout(emptyList())
+                                        }
                                     }
                                 }
                             } catch (e: Exception) {
@@ -1092,9 +1042,9 @@ class MusicPlaybackService : MediaLibraryService() {
                         }
                     }
                     
-                    if (localArtworkFile?.exists() == true) {
+                    if (artworkData != null) {
                         return metadata.buildUpon()
-                            .setArtworkUri(android.net.Uri.fromFile(localArtworkFile))
+                            .setArtworkData(artworkData, androidx.media3.common.MediaMetadata.PICTURE_TYPE_FRONT_COVER)
                             .build()
                     }
                 }

@@ -132,15 +132,16 @@ class MainActivity : ComponentActivity() {
     private fun applyTotalVolumePercent(targetPct: Int) {
         val clamped = targetPct.coerceIn(0, 300)
         val am = getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager
+        val activePlayer = com.amurayada.music.service.MusicPlaybackService.instance?.getPlayer()
         if (am != null) {
             val maxVol = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
             if (clamped <= 100) {
                 val targetStream = kotlin.math.round((clamped / 100f) * maxVol).toInt().coerceIn(0, maxVol)
                 am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, targetStream, 0)
-                com.amurayada.music.utils.AudioEffectsManager.setVolumeBoost(100, this)
+                com.amurayada.music.utils.AudioEffectsManager.setVolumeBoost(100, this, activePlayer)
             } else {
                 am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, maxVol, 0)
-                com.amurayada.music.utils.AudioEffectsManager.setVolumeBoost(clamped, this)
+                com.amurayada.music.utils.AudioEffectsManager.setVolumeBoost(clamped, this, activePlayer)
             }
         }
         volumeHudPercent.intValue = clamped
@@ -155,12 +156,13 @@ class MainActivity : ComponentActivity() {
                 val maxVol = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
                 val currentVol = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
                 val boost = com.amurayada.music.utils.AudioEffectsManager.volumeBoost.value
+                val activePlayer = com.amurayada.music.service.MusicPlaybackService.instance?.getPlayer()
 
                 if (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP) {
                     if (currentVol < maxVol) {
                         am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, 0)
                         if (boost != 100) {
-                            com.amurayada.music.utils.AudioEffectsManager.setVolumeBoost(100, this)
+                            com.amurayada.music.utils.AudioEffectsManager.setVolumeBoost(100, this, activePlayer)
                         }
                     } else {
                         val nextBoost = when {
@@ -168,12 +170,12 @@ class MainActivity : ComponentActivity() {
                             boost < 300 -> 300
                             else -> 300
                         }
-                        com.amurayada.music.utils.AudioEffectsManager.setVolumeBoost(nextBoost, this)
+                        com.amurayada.music.utils.AudioEffectsManager.setVolumeBoost(nextBoost, this, activePlayer)
                     }
                 } else {
                     when {
-                        boost > 200 -> com.amurayada.music.utils.AudioEffectsManager.setVolumeBoost(200, this)
-                        boost > 100 -> com.amurayada.music.utils.AudioEffectsManager.setVolumeBoost(100, this)
+                        boost > 200 -> com.amurayada.music.utils.AudioEffectsManager.setVolumeBoost(200, this, activePlayer)
+                        boost > 100 -> com.amurayada.music.utils.AudioEffectsManager.setVolumeBoost(100, this, activePlayer)
                         else -> am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_LOWER, 0)
                     }
                 }
@@ -212,12 +214,19 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-        } else if ((requestCode == 1003 || requestCode == 1002) && resultCode == android.app.Activity.RESULT_OK) {
-            if (requestCode == 1003) {
-                libraryViewModel.retryPendingTagEdit(this)
-                libraryViewModel.completePendingDeleteIfAny()
+        } else if (requestCode == 1001 && resultCode != android.app.Activity.RESULT_OK) {
+            pendingAlbumUpdate = null
+            pendingAlbumArt = null
+        } else if (requestCode == 1003 || requestCode == 1002) {
+            if (resultCode == android.app.Activity.RESULT_OK) {
+                if (requestCode == 1003) {
+                    libraryViewModel.retryPendingTagEdit(this)
+                    libraryViewModel.completePendingDeleteIfAny()
+                }
+                libraryViewModel.loadLibrary()
+            } else {
+                libraryViewModel.clearPendingPermissionActions()
             }
-            libraryViewModel.loadLibrary()
         }
     }
     
@@ -323,7 +332,7 @@ class MainActivity : ComponentActivity() {
                         } catch (_: Exception) {
                             // En Android 12+ si la Activity aún está transicionando a background, MediaController vinculará el servicio al reproducir
                         }
-                        if (libraryViewModel.songs.isEmpty() || !libraryViewModel.isLoading) {
+                        if (libraryViewModel.songs.isEmpty() && !libraryViewModel.isLoading) {
                             libraryViewModel.loadLibrary()
                         }
                     }

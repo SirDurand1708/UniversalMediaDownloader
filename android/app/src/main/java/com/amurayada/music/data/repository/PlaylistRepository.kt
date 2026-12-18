@@ -11,6 +11,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -214,20 +215,22 @@ class PlaylistRepository(private val context: Context) {
 
     suspend fun moveSongInPlaylistById(playlistId: Long, fromSongId: Long, toSongId: Long) {
         if (fromSongId == toSongId) return
-        _playlists.value = _playlists.value.map { playlist ->
-            if (playlist.id == playlistId) {
-                val fromIdx = playlist.songIds.indexOf(fromSongId)
-                val toIdx = playlist.songIds.indexOf(toSongId)
-                if (fromIdx in playlist.songIds.indices && toIdx in playlist.songIds.indices && fromIdx != toIdx) {
-                    val mutable = playlist.songIds.toMutableList()
-                    val item = mutable.removeAt(fromIdx)
-                    mutable.add(toIdx, item)
-                    playlist.copy(songIds = mutable)
+        _playlists.update { list ->
+            list.map { playlist ->
+                if (playlist.id == playlistId) {
+                    val fromIdx = playlist.songIds.indexOf(fromSongId)
+                    val toIdx = playlist.songIds.indexOf(toSongId)
+                    if (fromIdx in playlist.songIds.indices && toIdx in playlist.songIds.indices && fromIdx != toIdx) {
+                        val mutable = playlist.songIds.toMutableList()
+                        val item = mutable.removeAt(fromIdx)
+                        mutable.add(toIdx, item)
+                        playlist.copy(songIds = mutable)
+                    } else {
+                        playlist
+                    }
                 } else {
                     playlist
                 }
-            } else {
-                playlist
             }
         }
         scheduleDebouncedSave()
@@ -292,16 +295,22 @@ class PlaylistRepository(private val context: Context) {
     }
 
     suspend fun updatePlaylistArtwork(playlistId: Long, sourceUri: android.net.Uri?) {
+        if (sourceUri == null) {
+            withContext(Dispatchers.IO) {
+                val coversDir = File(context.filesDir, "playlist_covers")
+                coversDir.listFiles { _, name ->
+                    name.startsWith("cover_${playlistId}.") || name.startsWith("cover_${playlistId}_")
+                }?.forEach { old -> try { old.delete() } catch (_: Exception) {} }
+            }
+            _playlists.update { list ->
+                list.map { if (it.id == playlistId) it.copy(artworkUri = null) else it }
+            }
+            savePlaylists()
+            return
+        }
+
         val savedPath: String? = withContext(Dispatchers.IO) {
             val coversDir = File(context.filesDir, "playlist_covers").apply { mkdirs() }
-            coversDir.listFiles { _, name ->
-                name.startsWith("cover_${playlistId}.") || name.startsWith("cover_${playlistId}_")
-            }?.forEach { old ->
-                try { old.delete() } catch (_: Exception) {}
-            }
-            if (sourceUri == null) {
-                return@withContext null
-            }
             val destFile = File(coversDir, "cover_${playlistId}_${System.currentTimeMillis()}.jpg")
             try {
                 context.contentResolver.openInputStream(sourceUri)?.use { input ->
@@ -309,16 +318,30 @@ class PlaylistRepository(private val context: Context) {
                         input.copyTo(output, bufferSize = 65_536)
                     }
                 }
-                if (destFile.exists() && destFile.length() > 0L) android.net.Uri.fromFile(destFile).toString() else null
+                if (destFile.exists() && destFile.length() > 0L) {
+                    coversDir.listFiles { _, name ->
+                        (name.startsWith("cover_${playlistId}.") || name.startsWith("cover_${playlistId}_")) &&
+                            name != destFile.name
+                    }?.forEach { old -> try { old.delete() } catch (_: Exception) {} }
+                    android.net.Uri.fromFile(destFile).toString()
+                } else {
+                    try { destFile.delete() } catch (_: Exception) {}
+                    null
+                }
             } catch (e: Exception) {
+                try { destFile.delete() } catch (_: Exception) {}
                 e.printStackTrace()
                 null
             }
         }
-        _playlists.value = _playlists.value.map { playlist ->
-            if (playlist.id == playlistId) playlist.copy(artworkUri = savedPath) else playlist
+        if (savedPath != null) {
+            _playlists.update { list ->
+                list.map { playlist ->
+                    if (playlist.id == playlistId) playlist.copy(artworkUri = savedPath) else playlist
+                }
+            }
+            savePlaylists()
         }
-        savePlaylists()
     }
 
     fun exportPlaylistsJson(): String {

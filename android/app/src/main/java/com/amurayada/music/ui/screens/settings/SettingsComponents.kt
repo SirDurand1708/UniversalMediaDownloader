@@ -109,12 +109,13 @@ internal fun SettingsItem(
     subtitle: String,
     icon: ImageVector,
     showChevron: Boolean = true,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = showChevron, onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

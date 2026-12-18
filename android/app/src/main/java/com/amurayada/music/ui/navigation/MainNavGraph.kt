@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -471,14 +472,27 @@ internal fun MainNavGraph(
                     val url = backStackEntry.arguments?.getString("url") ?: ""
                     val fromSource = backStackEntry.arguments?.getString("from")
                     
+                    var loadFailed by remember(url) { mutableStateOf(false) }
                     LaunchedEffect(url) {
+                        loadFailed = false
                         if (url.isNotEmpty()) {
                             searchViewModel.getArtistDetails(url)
                         }
                     }
-                    
+
                     val artistDetails = searchViewModel.selectedArtistDetails
-                    
+
+                    LaunchedEffect(url, artistDetails) {
+                        if (artistDetails == null) {
+                            kotlinx.coroutines.delay(12_000L)
+                            if (searchViewModel.selectedArtistDetails == null) {
+                                loadFailed = true
+                            }
+                        } else {
+                            loadFailed = false
+                        }
+                    }
+
                     if (artistDetails != null) {
                         com.amurayada.music.ui.screens.artist.ArtistDetailScreen(
                             artist = artistDetails.artist,
@@ -496,6 +510,28 @@ internal fun MainNavGraph(
                                 navController.navigate(Screen.AlbumDetailOnline.createRoute(album.path, from = fromSource))
                             }
                         )
+                    } else if (loadFailed) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            androidx.compose.foundation.layout.Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text("No se pudo cargar el artista")
+                                androidx.compose.foundation.layout.Row(
+                                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)
+                                ) {
+                                    androidx.compose.material3.OutlinedButton(onClick = { navController.popBackStack() }) {
+                                        Text("Volver")
+                                    }
+                                    androidx.compose.material3.Button(onClick = {
+                                        loadFailed = false
+                                        if (url.isNotEmpty()) searchViewModel.getArtistDetails(url)
+                                    }) {
+                                        Text("Reintentar")
+                                    }
+                                }
+                            }
+                        }
                     } else {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator()
@@ -523,7 +559,7 @@ internal fun MainNavGraph(
                     val album = remember(url) {
                         com.amurayada.music.data.model.Album(
                             id = url.hashCode().toLong(),
-                            name = "Loading...",
+                            name = "Cargando...",
                             artist = "",
                             artworkUri = null,
                             path = url
@@ -585,7 +621,6 @@ internal fun MainNavGraph(
                     
                     com.amurayada.music.ui.screens.login.LoginScreen(
                         onLoginSuccess = {
-                            navController.popBackStack()
                             navController.popBackStack()
                             // Forzar actualización de inicio para obtener contenido personalizado
                             searchViewModel.refreshHome()

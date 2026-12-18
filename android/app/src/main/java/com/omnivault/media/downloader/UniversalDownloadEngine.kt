@@ -450,6 +450,11 @@ class UniversalDownloadEngine private constructor(context: Context) {
         try {
             YoutubeDL.getInstance().destroyProcessById(processId)
         } catch (_: Exception) {}
+        engineScope.launch {
+            try {
+                downloadQueueDao.deleteById(processId)
+            } catch (_: Exception) {}
+        }
         _downloadsState.update { current ->
             val existing = current[processId]
             if (existing != null) {
@@ -1001,11 +1006,15 @@ class UniversalDownloadEngine private constructor(context: Context) {
 
     private fun cleanupOrphanCacheDirs() {
         try {
+            val prefixes = listOf("ytdl_cache_", "ytdl_info_", "ytdl_pl_cookie_")
             appContext.cacheDir.listFiles()?.forEach { file ->
-                if (file.isDirectory && file.name.startsWith("ytdl_cache_")) {
-                    val id = file.name.removePrefix("ytdl_cache_")
-                    if (id !in activeProcesses) {
-                        file.deleteRecursively()
+                if (file.isDirectory) {
+                    val matchedPrefix = prefixes.firstOrNull { file.name.startsWith(it) }
+                    if (matchedPrefix != null) {
+                        val id = file.name.removePrefix(matchedPrefix)
+                        if (id !in activeProcesses) {
+                            file.deleteRecursively()
+                        }
                     }
                 }
             }
