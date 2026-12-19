@@ -1,4 +1,4 @@
-name: ✦ OmniVault Official Multiplatform Release CI/CD
+name: ✦ OmniVault Desktop Official Release CI/CD
 
 on:
   push:
@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Nombre de la versión / Etiqueta (ej. v2.0.8)'
+        description: 'Nombre de la versión / Etiqueta (ej. v2.5.71)'
         required: false
-        default: 'v2.0.8'
+        default: 'v2.5.71'
 
 permissions:
   contents: write
@@ -97,64 +97,11 @@ jobs:
             dist/Releases/OmniVault-*-Windows-x64-Portable.zip
 
   # =========================================================================
-  # 2. Compilación de Distribución Android (APK Oficial - Release Build)
-  # =========================================================================
-  build-android:
-    name: Build Android APK
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: 📥 Clonar repositorio
-        uses: actions/checkout@v7
-
-      - name: ☕ Configurar Java 17
-        uses: actions/setup-java@v6
-        with:
-          distribution: 'temurin'
-          java-version: 17
-
-      - name: ⚡ Configurar caché de Gradle
-        uses: gradle/actions/setup-gradle@v6
-
-      - name: 🐘 Compilar APK de OmniVault con Gradle (Release firmado con Keystore oficial)
-        run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew testReleaseUnitTest assembleRelease --stacktrace
-          mkdir -p ../dist/Releases
-          TAG_VAL="${{ github.ref_name }}"
-          if [ -z "$TAG_VAL" ] || [ "$TAG_VAL" = "main" ] || [ "$TAG_VAL" = "refs/heads/main" ]; then
-            TAG_VAL="${{ inputs.tag_name }}"
-          fi
-          if [ -z "$TAG_VAL" ]; then
-            TAG_VAL="v$(python3 -c 'import json; print(json.load(open("../version.json"))["version"])')"
-          fi
-          UNIVERSAL_APK=$(ls app/build/outputs/apk/release/*universal*.apk 2>/dev/null | head -n 1)
-          if [ -z "$UNIVERSAL_APK" ]; then
-            UNIVERSAL_APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
-          fi
-          cp "$UNIVERSAL_APK" ../dist/Releases/OmniVault-${TAG_VAL}-Android.apk
-          cp ../dist/Releases/OmniVault-${TAG_VAL}-Android.apk ../dist/Releases/AuraPlayer-${TAG_VAL}-Android.apk
-          for abi in arm64-v8a armeabi-v7a; do
-            ABI_APK=$(ls app/build/outputs/apk/release/*${abi}*.apk 2>/dev/null | head -n 1)
-            if [ -n "$ABI_APK" ]; then
-              cp "$ABI_APK" ../dist/Releases/OmniVault-${TAG_VAL}-Android-${abi}.apk
-            fi
-          done
-          ls -la ../dist/Releases
-
-      - name: 📤 Subir artefacto de Android
-        uses: actions/upload-artifact@v7
-        with:
-          name: android-apk
-          path: dist/Releases/*-Android*.apk
-
-  # =========================================================================
-  # 3. Publicación Oficial en GitHub Releases
+  # 2. Publicación Oficial en GitHub Releases (Windows PC)
   # =========================================================================
   publish-release:
     name: Publish Official Release
-    needs: [build-windows, build-android]
+    needs: [build-windows]
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
 
@@ -168,16 +115,10 @@ jobs:
           name: windows-binaries
           path: dist/Releases
 
-      - name: 📥 Descargar APK de Android
-        uses: actions/download-artifact@v8
-        with:
-          name: android-apk
-          path: dist/Releases
-
       - name: 🛡️ Calcular Sumas de Verificación SHA-256
         run: |
           cd dist/Releases
-          sha256sum *.exe *.zip *.apk > SHA256SUMS.txt
+          sha256sum *.exe *.zip > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: 🔖 Resolver nombre de tag efectivo
@@ -193,44 +134,22 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.resolve_tag.outputs.tag }}
-          name: "✦ OmniVault ${{ steps.resolve_tag.outputs.tag }} — Windows PC & Android"
+          name: "✦ OmniVault Desktop ${{ steps.resolve_tag.outputs.tag }} — Windows PC"
           draft: false
           prerelease: false
-          generate_release_notes: false
+          generate_release_notes: true
           files: |
             dist/Releases/OmniVault-*-Windows-x64-Setup.exe
             dist/Releases/OmniVault-*-Windows-x64-Portable.zip
-            dist/Releases/*-Android*.apk
             dist/Releases/SHA256SUMS.txt
           body: |
-            ## ✦ OmniVault ${{ steps.resolve_tag.outputs.tag }} — Obsidian & Titanium Release
+            ## ✦ OmniVault Desktop ${{ steps.resolve_tag.outputs.tag }} — Windows PC
 
-            > **Bóveda Multimedia Universal • Suite Creativa Multiplataforma para PC y Teléfonos Android**
+            > **Descargador y herramienta multimedia local para PC Windows.**
+            > ¿Buscas la app Android **Aura Player**? Ahora vive en su repositorio independiente: https://github.com/SirDurand1708/AuraPlayer
 
-            ---
-
-            ### 📱 Nueva Versión para Teléfonos Android (Descargas en Segundo Plano & Keystore Oficial)
-            - **⚡ Keystore Oficial Permanente:** Firma criptográfica fija para garantizar que todas las actualizaciones se instalen sin conflictos de paquetes.
-            - **📥 Descarga 100% en Segundo Plano:** Servicio persistente con WakeLock, barra de progreso en vivo y velocidad en MB/s en la barra de notificaciones del celular.
-            - **🔔 Notificación de Descarga Completada:** Con sonido, vibración y botones directos para Reproducir o Compartir.
-            - **📋 Auto-Detección de Portapapeles (Snaptube-like):** Al copiar un enlace en cualquier navegador o aplicación, OmniVault te muestra un aviso flotante interactivo con botones de descarga directa (*MP3 320k* y *MP4 FHD*).
-
-            ---
-
-            ### 💻 Versiones Disponibles para PC (Windows)
-            - **📦 Versión Portátil:** Totalmente autónoma en formato `.zip`. Solo descomprime y ejecuta `OmniVault.exe` en cualquier PC o memoria USB sin instalar nada.
-            - **🛠️ Instalador Oficial:** Instalador clásico `.exe` generado con Inno Setup, con accesos directos en el Escritorio y Menú Inicio.
-            - **⚡ Aceleración Aria2c:** Soporte multihilo de hasta 8 conexiones simultáneas.
-            - **✂️ Recorte de Medios (Trim):** Extrae fragmentos exactos de video y audio con precisión de fotograma.
-            - **🔊 Normalización EBU R128:** Calibración a -16 LUFS estándar de streaming musical.
-
-            ---
-
-            ### 📦 Paquetes Oficiales de Descarga
-
-            | Plataforma | Paquete | Archivo | Descripción |
-            | :--- | :--- | :--- | :--- |
-            | 📱 **Android** | **APK Instalable** | `OmniVault-${{ steps.resolve_tag.outputs.tag }}-Android.apk` | Compatible con Android 8.0 a 14+. Firma oficial permanente con descargas en segundo plano. |
-            | 💻 **Windows** | **Instalador Setup** | `OmniVault-${{ steps.resolve_tag.outputs.tag }}-Windows-x64-Setup.exe` | Instalación guiada clásica para Windows 10 y 11 (64 bits). |
-            | 💻 **Windows** | **Versión Portátil** | `OmniVault-${{ steps.resolve_tag.outputs.tag }}-Windows-x64-Portable.zip` | No requiere instalación. Extraer y ejecutar. Ideal para memorias USB. |
-            | 🛡️ **Seguridad** | **Sumas de Integridad** | `SHA256SUMS.txt` | Hashes criptográficos SHA-256 para validar la autenticidad de los archivos. |
+            | Plataforma | Archivo |
+            |---|---|
+            | 💻 **Windows (Instalador)** | `OmniVault-${{ steps.resolve_tag.outputs.tag }}-Windows-x64-Setup.exe` |
+            | 📦 **Windows (Portátil)** | `OmniVault-${{ steps.resolve_tag.outputs.tag }}-Windows-x64-Portable.zip` |
+            | 🛡️ **SHA-256** | `SHA256SUMS.txt` |
