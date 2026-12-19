@@ -146,7 +146,6 @@ jobs:
             ## ✦ OmniVault Desktop ${{ steps.resolve_tag.outputs.tag }} — Windows PC
 
             > **Descargador y herramienta multimedia local para PC Windows.**
-            > ¿Buscas la app Android **Aura Player**? Ahora vive en su repositorio independiente: https://github.com/SirDurand1708/AuraPlayer
 
             | Plataforma | Archivo |
             |---|---|

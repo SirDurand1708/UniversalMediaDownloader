@@ -3,7 +3,7 @@
   "version_code": 320,
   "release_date": "2026-12-18",
   "title": "OmniVault Desktop v2.5.70 — Windows PC",
-  "changelog": "📦 v2.5.70: OmniVault Desktop (Windows PC). Aura Player (Android) ahora vive en su propio repositorio: https://github.com/SirDurand1708/AuraPlayer",
+  "changelog": "📦 v2.5.70: OmniVault Desktop (Windows PC)",
   "windows": {
     "version": "2.5.70",
     "version_code": 320,
