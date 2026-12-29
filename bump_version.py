@@ -94,7 +94,7 @@ def update_version_json(new_version: str, version_code: int, platform: str = "al
 
     data["version"] = max_v
     data["version_code"] = version_code
-    data["title"] = f"OmniVault v{max_v} — Windows PC & Android"
+    data["title"] = f"OmniVault Desktop v{max_v} — Windows PC"
 
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
@@ -241,7 +241,11 @@ def main():
         new_version = bump(current, "patch")
 
     major, minor, patch = parse_version(new_version)
-    version_code = version_to_code(major, minor, patch)
+    existing_code = max(
+        int(data.get("version_code", 0)),
+        int((data.get("windows") or {}).get("version_code", 0)),
+    )
+    version_code = max(version_to_code(major, minor, patch), existing_code + 1)
 
     print(f"\n[*] OmniVault Version Bump [Plataforma: {target_platform.upper()}]")
     print(f"    {current}  ->  {new_version}  (code: {version_code})\n")
